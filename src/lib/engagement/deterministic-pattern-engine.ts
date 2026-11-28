@@ -94,11 +94,11 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   GATE_VIEWS: 600,
   GUARD: 1.6,
   K_EXT: 105,
-  LIKES_CAP_REGULAR: 0.06,
-  LIKES_CAP_LATE: 0.08,
+  LIKES_CAP_REGULAR: 0.11,
+  LIKES_CAP_LATE: 0.13,
   VIEW_BATCH_MIN: 100,
-  VIEW_BATCH_ENGAGEMENT_MIN: 200,
-  VIEW_BATCH_ENGAGEMENT_MIN_LATE: 150,
+  VIEW_BATCH_ENGAGEMENT_MIN: 100,
+  VIEW_BATCH_ENGAGEMENT_MIN_LATE: 100,
   MAX_GAP_TICKS: 6,
   MAX_REPEAT_SIZE: 3,
   CAP_FRACTION: 0.06,
@@ -539,7 +539,7 @@ export function generateViewsBatches(
 ): Array<{ tick: number; views: number }> {
   const r1 = Math.max(params.VIEW_BATCH_MIN, Math.min(Math.round(pushTotal * rng.uniform(params.PUSH_SPLIT_MIN, params.PUSH_SPLIT_MAX)), pushTotal - params.VIEW_BATCH_MIN));
   const r2 = pushTotal - r1;
-  const t2 = rng.choice([1, 2]);
+  const t2 = 1; // Strict 15-minute offset (+0m, +15m, +30m, +45m...)
 
   const batches: Array<{ tick: number; views: number }> = [
     { tick: 0, views: r1 },
@@ -548,74 +548,56 @@ export function generateViewsBatches(
   let delivered = pushTotal;
   let currTick = t2;
   const CAP = Math.max(Math.floor(params.CAP_FRACTION * viewsTotal), params.CAP_MIN);
-  const GAP_WEIGHTS = params.GAP_WEIGHTS;
 
-  while (currTick < T) {
-    let k = rng.weightedChoice([1, 2, 3, 4, 5, 6], GAP_WEIGHTS);
+  while (delivered < viewsTotal && currTick < T) {
+    currTick = currTick + 1; // Strictly +15 minutes per batch row
+    const remainingViews = viewsTotal - delivered;
 
-    while (currTick + k < T && C[Math.min(currTick + k, T)] - delivered < params.K_EXT && k < params.MAX_GAP_TICKS) {
-      k++;
-    }
-
-    while (k > 1 && C[Math.min(currTick + k, T)] - delivered > params.SHRINK_CAP_FACTOR * CAP) {
-      k--;
-    }
-
-    currTick = Math.min(T, currTick + k);
-
-    if (currTick === T) {
-      const remainder = viewsTotal - delivered;
-      if (remainder <= 0) {
-        delivered = viewsTotal;
-        break;
-      }
-
-      if (remainder < params.VIEW_BATCH_MIN && batches.length > 0) {
+    // Stop cleanly if remaining views fit in this final batch (or merge if < VIEW_BATCH_MIN)
+    if (remainingViews <= CAP) {
+      if (remainingViews < params.VIEW_BATCH_MIN && batches.length > 0) {
         const lastIdx = batches.length - 1;
-        const merged = batches[lastIdx].views + remainder;
+        const merged = batches[lastIdx].views + remainingViews;
         if (merged <= CAP) {
           batches[lastIdx].views = merged;
         } else {
-          // Merging would exceed CAP: redistribute across previous batch and tick T
           let b2 = Math.max(params.VIEW_BATCH_MIN, Math.floor(merged / 2));
           let b1 = merged - b2;
-          if (b1 > CAP) {
-            b2 += (b1 - CAP);
-            b1 = CAP;
-          }
-          if (b2 > CAP) {
-            b1 += (b2 - CAP);
-            b2 = CAP;
-          }
-          if (b1 === b2) {
-            if (b1 < CAP) { b1++; b2--; } else { b1--; b2++; }
-          }
+          if (b1 > CAP) { b2 += b1 - CAP; b1 = CAP; }
+          if (b2 > CAP) { b1 += b2 - CAP; b2 = CAP; }
+          if (b1 === b2) { if (b1 < CAP) { b1++; b2--; } else { b1--; b2++; } }
           batches[lastIdx].views = b1;
-          batches.push({ tick: T, views: b2 });
+          batches.push({ tick: currTick, views: b2 });
         }
       } else {
-        if (remainder <= CAP) {
-          batches.push({ tick: T, views: remainder });
-        } else {
-          let rem = remainder;
-          while (rem > 0) {
-            const b = Math.min(CAP, Math.max(params.VIEW_BATCH_MIN, rem));
-            batches.push({ tick: T, views: b });
-            rem -= b;
-          }
-        }
+        batches.push({ tick: currTick, views: remainingViews });
       }
       delivered = viewsTotal;
       break;
     }
 
-    const targetBatch = C[currTick] - delivered;
-    const noise = Math.max(0.55, Math.min(1.7, rng.lognormal(0.0, 0.4)));
-    let size = Math.round(targetBatch * noise);
+    if (currTick === T) {
+      let rem = remainingViews;
+      while (rem > 0) {
+        const b = Math.min(CAP, Math.max(params.VIEW_BATCH_MIN, rem));
+        batches.push({ tick: currTick, views: b });
+        rem -= b;
+        currTick++;
+      }
+      delivered = viewsTotal;
+      break;
+    }
+
+    const curveStep = Math.max(params.VIEW_BATCH_MIN, C[Math.min(currTick, T)] - delivered);
+    const noise = Math.max(0.65, Math.min(1.55, rng.lognormal(0.0, 0.35)));
+    let size = Math.round(curveStep * noise);
     if (size <= params.SMALL_BATCH_THRESHOLD) {
       size = params.VIEW_BATCH_MIN + Math.floor(rng.uniform(0, params.SMALL_BATCH_JITTER));
     }
     size = Math.max(params.VIEW_BATCH_MIN, Math.min(CAP, size));
+    if (remainingViews - size > 0 && remainingViews - size < params.VIEW_BATCH_MIN) {
+      size = Math.max(params.VIEW_BATCH_MIN, remainingViews - params.VIEW_BATCH_MIN);
+    }
 
     // Avoid consecutive duplicates and limit repeated values to at most 2 across plan
     const existingCount = batches.filter((b) => b.views === size).length;
@@ -2014,9 +1996,12 @@ export function generatePlan(
       if (!ok) continue;
     }
 
+    const lastTick = rows.length > 0 ? rows[rows.length - 1].tick : T;
+    const actualDurationHours = Math.max(0.25, lastTick / 4.0);
+
     // Validation
     const val = validatePlan(
-      { rows, totals, rates, viewsTotal, durationHours, phases, pushTotal, engineParams: params, flushRows, flushAdds },
+      { rows, totals, rates, viewsTotal, durationHours: actualDurationHours, phases, pushTotal, engineParams: params, flushRows, flushAdds },
       config
     );
 
@@ -2025,8 +2010,8 @@ export function generatePlan(
       const chips: PlanChips = {
         totalViews: viewsTotal,
         totalBatches: rows.length,
-        durationHours,
-        durationLabel: formatDurationDaysHours(durationHours),
+        durationHours: actualDurationHours,
+        durationLabel: formatDurationDaysHours(actualDurationHours),
         likes: totals.likes,
         saves: totals.saves,
         reposts: totals.reposts,
@@ -2088,9 +2073,9 @@ export function generatePlan(
         packageId: pkg.id,
         packageName: pkg.name,
         viewsTotal,
-        durationHours,
-        durationLabel: formatDurationDaysHours(durationHours),
-        totalDurationMinutes: T * 15,
+        durationHours: actualDurationHours,
+        durationLabel: formatDurationDaysHours(actualDurationHours),
+        totalDurationMinutes: lastTick * 15,
         rates,
         totals,
         chips,

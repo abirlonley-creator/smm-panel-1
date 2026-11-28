@@ -540,12 +540,12 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
 
     if (existingInFlightRun) {
       // An earlier batch for this link is already running upstream!
-      // Revert this run back to scheduled, deferred by 3 minutes so it waits for the current batch to complete
+      // Defer by 5 minutes and check again if still processing
       await prisma.engagementRun.update({
         where: { id: run.id },
         data: {
           status: "scheduled",
-          scheduledAt: new Date(now.getTime() + 3 * 60 * 1000),
+          scheduledAt: new Date(now.getTime() + 5 * 60 * 1000),
           claimedAt: null,
           attempts: { decrement: 1 }, // do NOT penalize attempt count for waiting
         },
@@ -819,7 +819,7 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
       // Active Order Conflict: Upstream provider is still completing an active delivery on this link!
       if (classified.errorType === "active_order_conflict") {
         delayedRuns++;
-        const nextScheduled = new Date(now.getTime() + 4 * 60 * 1000);
+        const nextScheduled = new Date(now.getTime() + 5 * 60 * 1000);
 
         // Check if an earlier run on the same order is sent and poll its status
         try {
@@ -843,19 +843,16 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
           }
         } catch { }
 
-        const isMaxConflict = run.attempts >= 10;
         await prisma.engagementRun.update({
           where: { id: run.id },
           data: {
-            status: isMaxConflict ? "delayed" : "delayed",
-            scheduledAt: isMaxConflict ? new Date(now.getTime() + 15 * 60 * 1000) : nextScheduled,
+            status: "delayed",
+            scheduledAt: nextScheduled,
             errorType: classified.errorType,
             httpStatus: classified.httpStatus,
-            errorMessage: isMaxConflict
-              ? "Active order conflict on provider link exceeded 40m. Extended backoff active."
-              : "Active upstream batch in progress. Auto-waiting 4m for provider to complete.",
+            errorMessage: "Previous order still processing. Rescheduled +5m to check again.",
             rawResponse: sanitizeProviderResponse(errMsg),
-            attempts: isMaxConflict ? run.attempts : { decrement: 1 }, // do NOT penalize attempt count for normal waiting
+            attempts: { decrement: 1 }, // do NOT penalize attempt count while waiting on active order
           },
         });
 
@@ -863,7 +860,7 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
           orderId: order.id,
           runId: run.id,
           eventType: "PROVIDER_CALL",
-          message: `Run #${run.runNumber} (${run.engagementType}) waiting: Upstream provider has an active order running for this video link. Automatically waiting 4 minutes before next attempt.`,
+          message: `Run #${run.runNumber} (${run.engagementType}) waiting: Previous order still processing. Scheduled 5 minutes later to check again.`,
         }).catch(() => { });
 
         continue;
