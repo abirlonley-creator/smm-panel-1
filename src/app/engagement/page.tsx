@@ -184,13 +184,13 @@ export default function EngagementPage() {
   const [platform, setPlatform] = useState<"TikTok" | "Instagram">("TikTok");
   const [selectedPackageId, setSelectedPackageId] = useState<string>("tiktok_2k");
 
-  // Add-ons state
+  // Add-ons state (2K Starter defaults to Views + Likes only; 5K+ enables Saves & Comments)
   const [addOnLikes, setAddOnLikes] = useState<boolean>(true);
-  const [addOnSaves, setAddOnSaves] = useState<boolean>(true);
-  const [addOnShares, setAddOnShares] = useState<boolean>(true);
-  const [addOnReposts, setAddOnReposts] = useState<boolean>(true);
+  const [addOnSaves, setAddOnSaves] = useState<boolean>(false);
+  const [addOnShares, setAddOnShares] = useState<boolean>(false);
+  const [addOnReposts, setAddOnReposts] = useState<boolean>(false);
   const [addOnComments, setAddOnComments] = useState<boolean>(false);
-  const [commentsCount, setCommentsCount] = useState<number>(10);
+  const [commentsCount, setCommentsCount] = useState<number>(4);
   const [customCommentsText, setCustomCommentsText] = useState<string>("");
 
   // URL & Post preview
@@ -315,9 +315,17 @@ export default function EngagementPage() {
     (pkgId: string) => {
       setSelectedPackageId(pkgId);
       const targetPkg = packagesList.find((p) => p.id === pkgId) || DEFAULT_PACKAGES[pkgId] || DEFAULT_PACKAGES.tiktok_2k;
-      setAddOnLikes((targetPkg.likes ?? 0) > 0);
-      setAddOnSaves((targetPkg.saves ?? 0) > 0);
-      setAddOnShares((targetPkg.shares ?? 0) > 0);
+      const pkgViews = targetPkg.views_total || targetPkg.base_views || 2000;
+      const isUpperTier = pkgViews >= 5000;
+      setAddOnLikes((targetPkg.likes ?? 0) > 0 || true);
+      setAddOnSaves(isUpperTier ? ((targetPkg.saves ?? 0) > 0 || true) : false);
+      setAddOnShares(false);
+      setAddOnReposts(false);
+      setAddOnComments(isUpperTier);
+      if (isUpperTier) {
+        const defaultComments = pkgViews >= 50000 ? 23 : pkgViews >= 15000 ? 11 : pkgViews >= 10000 ? 7 : 4;
+        setCommentsCount(defaultComments);
+      }
     },
     [packagesList]
   );
@@ -337,14 +345,18 @@ export default function EngagementPage() {
     }
   }, [startMode, scheduledDate, scheduledTime]);
 
-  // Effective package incorporating signal add-ons
+  // Effective package incorporating signal add-ons (never force round 10/20 fallbacks)
   const effectivePackage: PackageConfig = useMemo(() => {
+    const pkgViews = currentPackage.views_total || currentPackage.base_views || 2000;
+    const defaultSaves = pkgViews >= 50000 ? 173 : pkgViews >= 15000 ? 87 : pkgViews >= 10000 ? 63 : pkgViews >= 5000 ? 37 : 23;
+    const defaultShares = pkgViews >= 50000 ? 113 : pkgViews >= 15000 ? 53 : pkgViews >= 10000 ? 37 : 23;
+    const defaultReposts = pkgViews >= 15000 ? 23 : 13;
     return {
       ...currentPackage,
       likes: addOnLikes ? currentPackage.likes : 0,
-      saves: addOnSaves ? ((currentPackage.saves ?? 0) > 0 ? (currentPackage.saves ?? 0) : 20) : 0,
-      shares: addOnShares ? ((currentPackage.shares ?? 0) > 0 ? (currentPackage.shares ?? 0) : 10) : 0,
-      reposts: addOnReposts ? ((currentPackage.reposts ?? 0) > 0 ? (currentPackage.reposts ?? 0) : 10) : 0,
+      saves: addOnSaves ? ((currentPackage.saves ?? 0) > 0 ? (currentPackage.saves ?? 0) : defaultSaves) : 0,
+      shares: addOnShares ? ((currentPackage.shares ?? 0) > 0 ? (currentPackage.shares ?? 0) : defaultShares) : 0,
+      reposts: addOnReposts ? ((currentPackage.reposts ?? 0) > 0 ? (currentPackage.reposts ?? 0) : defaultReposts) : 0,
       comments: addOnComments ? commentsCount : 0,
     };
   }, [currentPackage, addOnLikes, addOnSaves, addOnShares, addOnReposts, addOnComments, commentsCount]);

@@ -93,17 +93,17 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   LIKE_START: 0.02,
   GATE_VIEWS: 600,
   GUARD: 1.6,
-  K_EXT: 260,
+  K_EXT: 105,
   LIKES_CAP_REGULAR: 0.06,
   LIKES_CAP_LATE: 0.08,
   VIEW_BATCH_MIN: 100,
   VIEW_BATCH_ENGAGEMENT_MIN: 200,
   VIEW_BATCH_ENGAGEMENT_MIN_LATE: 150,
-  MAX_GAP_TICKS: 16,
+  MAX_GAP_TICKS: 6,
   MAX_REPEAT_SIZE: 3,
   CAP_FRACTION: 0.06,
   CAP_MIN: 400,
-  GAP_WEIGHTS: [0.12, 0.20, 0.22, 0.20, 0.15, 0.11],
+  GAP_WEIGHTS: [0.42, 0.30, 0.16, 0.08, 0.04, 0.0],
   SMALL_BATCH_THRESHOLD: 112,
   SMALL_BATCH_JITTER: 75,
   PUSH_SPLIT_MIN: 0.50,
@@ -264,10 +264,10 @@ export const DEFAULT_INSTAGRAM_PROVIDER_MINIMUMS: ProviderMinimums = {
 
 export const DEFAULT_RATE_RANGES: RateRanges = {
   likes: [0.02, 0.035],
-  saves: [0.003, 0.004],
-  reposts: [0.0, 0.002],
+  saves: [0.003, 0.0045],
+  reposts: [0.0, 0.0],
   comments: [0.0, 0.001],
-  shares: [0.0005, 0.003],
+  shares: [0.0025, 0.006],
 };
 
 export const DEFAULT_PACKAGES: Record<string, PackageConfig> = {
@@ -342,7 +342,7 @@ export const DEFAULT_TIKTOK_CONFIG: PlatformConfig = {
   platform: "TikTok",
   packages: DEFAULT_PACKAGES,
   providerMinimums: DEFAULT_PROVIDER_MINIMUMS,
-  effectiveMinimums: { comments: 2, saves: 10, views: 100, likes: 10, shares: 10, reposts: 10 },
+  effectiveMinimums: { comments: 1, saves: 10, views: 100, likes: 10, shares: 10, reposts: 10 },
   rateRanges: DEFAULT_RATE_RANGES,
   commentsMode: "HYBRID",
   engineParams: DEFAULT_ENGINE_PARAMS,
@@ -352,7 +352,7 @@ export const DEFAULT_INSTAGRAM_CONFIG: PlatformConfig = {
   platform: "Instagram",
   packages: DEFAULT_PACKAGES,
   providerMinimums: DEFAULT_INSTAGRAM_PROVIDER_MINIMUMS,
-  effectiveMinimums: { comments: 2, saves: 3, views: 100, likes: 10, shares: 10, reposts: 10 },
+  effectiveMinimums: { comments: 1, saves: 3, views: 100, likes: 10, shares: 10, reposts: 10 },
   rateRanges: DEFAULT_RATE_RANGES,
   commentsMode: "HYBRID",
   engineParams: DEFAULT_ENGINE_PARAMS,
@@ -907,6 +907,17 @@ export function applyEndFlush(
           }
         }
       }
+    } else if (s === "comments") {
+      // Scatter remaining comments 1-by-1 across eligible rows (preferring blank rows)
+      const zeroCands = candidates.filter((idx) => rows[idx].comments === 0);
+      const targetList = zeroCands.length >= rem ? zeroCands : candidates;
+      for (let cIdx = 0; cIdx < targetList.length && rem > 0; cIdx++) {
+        const idx = targetList[cIdx];
+        rows[idx].comments += 1;
+        rem -= 1;
+        if (!sFlush.includes(idx)) sFlush.push(idx);
+        localFlushAdds.comments[idx] = (localFlushAdds.comments[idx] || 0) + 1;
+      }
     } else {
       if (rem >= effMin) {
         const nParts = Math.min(top3.length, Math.max(1, Math.floor(rem / effMin)), 3);
@@ -918,9 +929,9 @@ export function applyEndFlush(
             const idx = top3[pIdx];
             const r = rows[idx];
             if (r[s] === 0) {
-              if (s === "comments" || (releaseSizeCounts[s][alloc] || 0) < params.MAX_REPEAT_SIZE) {
+              if ((releaseSizeCounts[s][alloc] || 0) < params.MAX_REPEAT_SIZE) {
                 r[s] = alloc;
-                if (s !== "comments") releaseSizeCounts[s][alloc] = (releaseSizeCounts[s][alloc] || 0) + 1;
+                releaseSizeCounts[s][alloc] = (releaseSizeCounts[s][alloc] || 0) + 1;
                 rem -= alloc;
                 if (!sFlush.includes(idx)) sFlush.push(idx);
                 localFlushAdds[s][idx] = (localFlushAdds[s][idx] || 0) + alloc;
@@ -928,10 +939,10 @@ export function applyEndFlush(
             } else {
               const oldVal = r[s];
               const newVal = oldVal + alloc;
-              if (s === "comments" || (releaseSizeCounts[s][newVal] || 0) < params.MAX_REPEAT_SIZE) {
-                if (s !== "comments") releaseSizeCounts[s][oldVal]--;
+              if ((releaseSizeCounts[s][newVal] || 0) < params.MAX_REPEAT_SIZE) {
+                releaseSizeCounts[s][oldVal]--;
                 r[s] = newVal;
-                if (s !== "comments") releaseSizeCounts[s][newVal] = (releaseSizeCounts[s][newVal] || 0) + 1;
+                releaseSizeCounts[s][newVal] = (releaseSizeCounts[s][newVal] || 0) + 1;
                 rem -= alloc;
                 if (!sFlush.includes(idx)) sFlush.push(idx);
                 localFlushAdds[s][idx] = (localFlushAdds[s][idx] || 0) + alloc;
@@ -1053,9 +1064,10 @@ export function distributeEngagement(
   let lastMultiCombo = new Set<string>();
   let multiComboStreak = 0;
 
-  // Small totals pre-scheduling
+  // Small totals pre-scheduling (skip comments: comments minimum is 1 and scattered 1-by-1)
   const smallServices: Record<string, { releases: number[]; milestones: number[] }> = {};
   for (const s of services) {
+    if (s === "comments") continue;
     const tot = totals[s] || 0;
     const effMin = config.effectiveMinimums[s] ?? config.providerMinimums[s];
     if (tot > 0 && tot < config.providerMinimums[s]) {
@@ -1150,6 +1162,24 @@ export function distributeEngagement(
         }
 
         if (cand >= effMin && (releaseSizeCounts.likes[cand] || 0) < params.MAX_REPEAT_SIZE) {
+          // Avoid round multiples of 10 when room exists
+          if (cand % 10 === 0 && cand > effMin) {
+            for (const nudge of [-2, -1, 1, 2, 3]) {
+              const alt = cand + nudge;
+              if (
+                alt >= effMin &&
+                alt <= buffers.likes &&
+                alt <= Math.floor(capPct * b.views) &&
+                alt <= capDelta &&
+                alt <= cap3 &&
+                alt % 10 !== 0 &&
+                (releaseSizeCounts.likes[alt] || 0) < params.MAX_REPEAT_SIZE
+              ) {
+                cand = alt;
+                break;
+              }
+            }
+          }
           b.likes = cand;
           buffers.likes -= cand;
           remaining.likes -= cand;
@@ -1183,6 +1213,20 @@ export function distributeEngagement(
           continue;
         }
 
+        if (s === "comments") {
+          // Comments minimum is 1: scatter 1 comment randomly (1, blank, 1, blank...) instead of dumping 10 at once
+          const commentProb = isFinal12 ? 0.65 : Math.min(0.45, Math.max(0.18, (totals.comments || 1) / Math.max(1, N * 0.6)));
+          if (rng.uniform(0, 1) < commentProb && remaining.comments > 0) {
+            b.comments = 1;
+            buffers.comments = Math.max(0, buffers.comments - 1);
+            remaining.comments -= 1;
+            lastReleaseViews.comments = cumViews;
+            countedViewsSinceLastRelease.comments = 0;
+            currentCombo.add("comments");
+          }
+          continue;
+        }
+
         const prob = isFinal12 ? 0.95 : b.views >= 350 ? 0.85 : b.views >= 200 ? 0.55 : 0.25;
         const shouldRel = rng.uniform(0, 1) < prob || buffers[s] >= params.GUARD * effMin;
 
@@ -1194,12 +1238,16 @@ export function distributeEngagement(
           const capDelta = Math.floor(params.GUARD * rateSI * countedViewsSinceLastRelease[s]);
           cand = Math.min(cand, capDelta);
 
-          if (s !== "comments" && (releaseSizeCounts[s][cand] || 0) >= params.MAX_REPEAT_SIZE) {
-            for (let probe = 1; probe <= 6; probe++) {
-              const alt = cand + probe;
+          // Avoid round multiples of 10 (10, 20, 30, 40) when possible
+          if (cand >= effMin && cand % 10 === 0) {
+            for (const nudge of [1, 2, 3, -1, -2]) {
+              const alt = cand + nudge;
               if (
+                alt >= effMin &&
                 alt <= buffers[s] &&
+                alt <= remaining[s] &&
                 alt <= capDelta &&
+                alt % 10 !== 0 &&
                 (releaseSizeCounts[s][alt] || 0) < params.MAX_REPEAT_SIZE
               ) {
                 cand = alt;
@@ -1208,7 +1256,7 @@ export function distributeEngagement(
             }
           }
 
-          if (cand >= effMin && (s === "comments" || (releaseSizeCounts[s][cand] || 0) < params.MAX_REPEAT_SIZE)) {
+          if (cand >= effMin && (releaseSizeCounts[s][cand] || 0) < params.MAX_REPEAT_SIZE) {
             b[s] = cand;
             buffers[s] -= cand;
             remaining[s] -= cand;
@@ -1681,7 +1729,8 @@ export function validatePlan(
         const isSmallTotal = (totals[s] || 0) < 3 * effMin;
         if (!isSmallTotal) {
           const rateS = rateAt(s, cumV, viewsTotal, pushViews, rates[s], phases[s], params);
-          const capDelta = Math.floor(params.GUARD * rateS * countedViewsSinceLastRel[s]);
+          const rawCapDelta = Math.floor(params.GUARD * rateS * countedViewsSinceLastRel[s]);
+          const capDelta = s === "comments" ? Math.max(1, rawCapDelta) : rawCapDelta;
           if (regularS > capDelta) {
             violations.push(`INVARIANT_13_PACING_CAP_EXCEEDED_${s.toUpperCase()}_BATCH_${i}`);
           }
@@ -1906,11 +1955,27 @@ export function generatePlan(
       shares: 0,
     };
 
+    const isStarter2k = baseViews < 5000;
     for (const s of ["likes", "saves", "reposts", "comments", "shares"] as ServiceType[]) {
       if (s === "views") continue;
       let tot = Math.round(viewsTotal * rates[s]);
       if (typeof (pkg as any)[s] === "number") {
         tot = (pkg as any)[s]!;
+      } else {
+        // 2K Starter = Views + Likes only unless explicitly requested
+        if (isStarter2k && s !== "likes") {
+          tot = 0;
+        }
+        // Avoid dumping bare 10 or round multiples of 10 (10, 20, 30, 40)
+        if (tot > 0 && config.providerMinimums[s] >= 10) {
+          if ((s === "shares" || s === "saves") && tot < 23) {
+            tot = Math.round(rng.uniform(23, 37));
+          }
+          if (tot % 10 === 0) {
+            const nudges = tot > config.providerMinimums[s] ? [-3, -2, -1, 1, 2, 3] : [1, 2, 3, 4];
+            tot += rng.choice(nudges);
+          }
+        }
       }
       if (s === "comments") {
         if (commentsMode === "DISABLED") {
