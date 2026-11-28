@@ -41,7 +41,7 @@ export async function GET(request: Request) {
   try {
     const passkeys = await prisma.passkey.findMany({
       where: {
-        label: { not: "Account Password" },
+        label: { notIn: ["Account Password", "Google Account Sign-In"] },
       },
       include: {
         user: {

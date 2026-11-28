@@ -90,17 +90,6 @@ export async function GET(request: Request) {
           },
         });
 
-        await tx.userProviderConnection.create({
-          data: {
-            userId: newUser.id,
-            name: "Primary Delivery Engine",
-            apiUrl: "https://api.internal/v2",
-            isMock: true,
-            active: true,
-            currency: "INR",
-          },
-        });
-
         const newPasskey = await tx.passkey.create({
           data: {
             userId: newUser.id,

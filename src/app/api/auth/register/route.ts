@@ -111,7 +111,7 @@ export async function POST(request: Request) {
     // 4. Memory-hard Argon2id password hash (RFC 9106)
     const keyHash = await hashPasswordArgon2(password);
 
-    // Atomically create User, Provider Connection, and Passkey
+    // Atomically create User and Passkey
     const { user, passkeyRecord } = await prisma.$transaction(async (tx) => {
       const newUser = await tx.user.create({
         data: {
@@ -119,17 +119,6 @@ export async function POST(request: Request) {
           role: "USER",
           status: "ACTIVE",
           walletBalance: 0.0,
-        },
-      });
-
-      await tx.userProviderConnection.create({
-        data: {
-          userId: newUser.id,
-          name: "Primary Delivery Engine",
-          apiUrl: "https://api.internal/v2",
-          isMock: true,
-          active: true,
-          currency: "INR",
         },
       });
 

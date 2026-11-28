@@ -181,9 +181,12 @@ export async function GET(request: Request) {
 
     // 4. Transform into rich simplified live situation items
     const formattedUsers = users.map((u) => {
-      // Primary name from passkey label or capitalized username
+      // Primary name from real VIP passkey label (exclude internal auth labels) or username
       const primaryPasskey = u.passkeys[0];
-      let displayName = primaryPasskey?.label?.trim() || u.username;
+      const realVipPasskey = u.passkeys.find(
+        (pk) => pk.label !== "Account Password" && pk.label !== "Google Account Sign-In"
+      );
+      let displayName = realVipPasskey?.label?.trim() || u.username;
       if (displayName.toLowerCase() === "sakib") displayName = "Sakib";
       if (displayName.toLowerCase() === "flex") displayName = "Flex";
       if (displayName.toLowerCase() === "john") displayName = "John";
