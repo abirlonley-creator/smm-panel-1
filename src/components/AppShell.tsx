@@ -22,6 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [maintInfo, setMaintInfo] = useState<{ title?: string; message?: string; supportTelegram?: string }>({});
   const [needsTelegram, setNeedsTelegram] = useState(false);
   const [tgInput, setTgInput] = useState("");
+  const [nameInput, setNameInput] = useState("");
   const [tgError, setTgError] = useState<string | null>(null);
   const [tgSaving, setTgSaving] = useState(false);
 
@@ -44,7 +45,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   async function handleSaveTelegram(e: React.FormEvent) {
     e.preventDefault();
+    const cleanName = nameInput.trim();
     const clean = tgInput.trim().replace(/^@+/, "");
+    if (cleanName.length < 2) {
+      setTgError("Please enter your real name (at least 2 characters).");
+      return;
+    }
     if (!/^[a-zA-Z0-9_]{5,32}$/.test(clean)) {
       setTgError("Enter a valid Telegram username (5–32 chars: letters, numbers, underscores).");
       return;
@@ -55,11 +61,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/user/telegram-username", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ telegramUsername: clean }),
+        body: JSON.stringify({ name: cleanName, telegramUsername: clean }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
-        setTgError(data?.error || "Failed to save Telegram username.");
+        setTgError(data?.error || "Failed to save profile.");
       } else {
         setNeedsTelegram(false);
       }
@@ -165,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
-      {/* Required Telegram Username Modal (e.g. after Google Sign-In) */}
+      {/* Required Profile Completion Modal (e.g. after Google Sign-In) */}
       {needsTelegram && (
         <div
           role="dialog"
@@ -179,10 +185,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#111413]">
-                  Enter Your Real Telegram Username
+                  Complete Your Profile
                 </h2>
                 <p className="text-xs text-[#5B625F] mt-1 leading-relaxed">
-                  To protect your account and support orders, please link your real Telegram username before continuing.
+                  Link your real Telegram username and tell us your name before continuing.
                 </p>
               </div>
             </div>
@@ -198,6 +204,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
 
             <form onSubmit={handleSaveTelegram} className="space-y-3">
+              {/* Name field */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[#111413] mb-1.5">
+                  Your Name <span className="text-[#C4552D]">*</span>
+                </label>
+                <div className="flex items-center rounded-full bg-white border border-[#E4E0D3] focus-within:border-[#18422B] focus-within:ring-2 focus-within:ring-[#18422B]/15">
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    disabled={tgSaving}
+                    value={nameInput}
+                    onChange={(e) => {
+                      setNameInput(e.target.value);
+                      setTgError(null);
+                    }}
+                    placeholder="Your real name"
+                    className="w-full h-11 bg-transparent px-4 text-xs font-medium text-[#111413] placeholder:text-[#9AA39F] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Telegram Username field */}
               <div>
                 <label className="block text-[11px] font-semibold text-[#111413] mb-1.5">
                   Telegram Username <span className="text-[#C4552D]">*</span>
@@ -207,7 +236,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <input
                     type="text"
                     required
-                    autoFocus
                     disabled={tgSaving}
                     value={tgInput}
                     onChange={(e) => {
@@ -225,7 +253,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 disabled={tgSaving}
                 className="w-full h-11 rounded-full bg-[#111413] hover:bg-[#1B201E] text-[#D4F04F] text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >
-                {tgSaving ? "Saving..." : "Save Telegram Username & Continue"}
+                {tgSaving ? "Saving..." : "Save Profile & Continue"}
               </button>
             </form>
           </div>

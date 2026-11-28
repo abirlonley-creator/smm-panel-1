@@ -99,11 +99,13 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   VIEW_BATCH_MIN: 100,
   VIEW_BATCH_ENGAGEMENT_MIN: 100,
   VIEW_BATCH_ENGAGEMENT_MIN_LATE: 100,
-  MAX_GAP_TICKS: 6,
+  // Strict 15-minute grid: every batch row is exactly +15m from the previous one
+  MAX_GAP_TICKS: 1,
   MAX_REPEAT_SIZE: 3,
   CAP_FRACTION: 0.06,
   CAP_MIN: 400,
-  GAP_WEIGHTS: [0.42, 0.30, 0.16, 0.08, 0.04, 0.0],
+  // Only one valid gap size (1 tick = 15 min), so full weight on index 0
+  GAP_WEIGHTS: [1.0],
   SMALL_BATCH_THRESHOLD: 112,
   SMALL_BATCH_JITTER: 75,
   PUSH_SPLIT_MIN: 0.50,
