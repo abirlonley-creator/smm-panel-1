@@ -116,6 +116,12 @@ export async function GET(request: Request) {
       }).catch(() => {});
     }
 
+    if (user.status === "BANNED") {
+      return NextResponse.redirect(
+        `${baseUrl}/login?error=${encodeURIComponent("Your account has been banned. Contact @Ghostfinds on Telegram.")}`
+      );
+    }
+
     // Create session
     const session = await createSession(user.id, existingPasskey?.id);
 

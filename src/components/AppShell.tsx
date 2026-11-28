@@ -20,6 +20,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [underMaintenance, setUnderMaintenance] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [maintInfo, setMaintInfo] = useState<{ title?: string; message?: string; supportTelegram?: string }>({});
+  const [needsTelegram, setNeedsTelegram] = useState(false);
+  const [tgInput, setTgInput] = useState("");
+  const [tgError, setTgError] = useState<string | null>(null);
+  const [tgSaving, setTgSaving] = useState(false);
+
+  // Check if logged-in user still needs to provide their real Telegram username (e.g. Google Sign-In)
+  useEffect(() => {
+    if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage) return;
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (active && data?.authenticated && data?.needsTelegramUsername) {
+          setNeedsTelegram(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname, isLoginPage, isSignupPage, isLandingPage, isApiDocsPage, isMaintenancePage]);
+
+  async function handleSaveTelegram(e: React.FormEvent) {
+    e.preventDefault();
+    const clean = tgInput.trim().replace(/^@+/, "");
+    if (!/^[a-zA-Z0-9_]{5,32}$/.test(clean)) {
+      setTgError("Enter a valid Telegram username (5–32 chars: letters, numbers, underscores).");
+      return;
+    }
+    setTgSaving(true);
+    setTgError(null);
+    try {
+      const res = await fetch("/api/user/telegram-username", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ telegramUsername: clean }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setTgError(data?.error || "Failed to save Telegram username.");
+      } else {
+        setNeedsTelegram(false);
+      }
+    } catch {
+      setTgError("Network error. Please try again.");
+    } finally {
+      setTgSaving(false);
+    }
+  }
 
   // Monitor maintenance and admin status continuously
   useEffect(() => {
@@ -115,6 +164,73 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
       </div>
+
+      {/* Required Telegram Username Modal (e.g. after Google Sign-In) */}
+      {needsTelegram && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[100] bg-[#111413]/70 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-[#FAF9F5] border border-[#E4E0D3] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#D4F04F] text-[#111413] flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-[#111413]">
+                  Enter Your Real Telegram Username
+                </h2>
+                <p className="text-xs text-[#5B625F] mt-1 leading-relaxed">
+                  To protect your account and support orders, please link your real Telegram username before continuing.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#FDF2EF] border border-[#C4552D]/25 text-[#9B3B1A] text-xs font-medium">
+              Must use your real Telegram username. Fake or invalid Telegram usernames will result in a permanent ban.
+            </div>
+
+            {tgError && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {tgError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveTelegram} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#111413] mb-1.5">
+                  Telegram Username <span className="text-[#C4552D]">*</span>
+                </label>
+                <div className="flex items-center rounded-full bg-white border border-[#E4E0D3] focus-within:border-[#18422B] focus-within:ring-2 focus-within:ring-[#18422B]/15">
+                  <span className="text-xs font-bold text-[#5B625F] ml-4">@</span>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    disabled={tgSaving}
+                    value={tgInput}
+                    onChange={(e) => {
+                      setTgInput(e.target.value.replace(/^@+/, "").replace(/\s+/g, ""));
+                      setTgError(null);
+                    }}
+                    placeholder="your_real_telegram"
+                    className="w-full h-11 bg-transparent px-2 pr-4 text-xs font-medium text-[#111413] placeholder:text-[#9AA39F] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={tgSaving}
+                className="w-full h-11 rounded-full bg-[#111413] hover:bg-[#1B201E] text-[#D4F04F] text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {tgSaving ? "Saving..." : "Save Telegram Username & Continue"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

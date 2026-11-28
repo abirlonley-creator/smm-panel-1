@@ -13,6 +13,8 @@ import {
   Loader2,
   LayoutGrid,
   List,
+  Ban,
+  Trash2,
 } from "lucide-react";
 
 interface UserLiveMetrics {
@@ -82,6 +84,7 @@ interface UserActivity {
 interface UserProfile {
   id: string;
   username: string;
+  telegramUsername?: string | null;
   name: string;
   role: string;
   status: string;
@@ -164,6 +167,8 @@ export function UsersLiveActivityTab({ isMaster = false }: { isMaster?: boolean 
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
+  const [banningUserId, setBanningUserId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
 
   // Co-admin permissions state
   const [coAdminPerms, setCoAdminPerms] = useState<Record<string, boolean> | null>(null);
@@ -268,6 +273,63 @@ export function UsersLiveActivityTab({ isMaster = false }: { isMaster?: boolean 
       setCoAdminPerms(prev);
     } finally {
       setSavingPermKey(null);
+    }
+  }
+
+  async function handleBanToggle(user: UserProfile) {
+    if (!isMaster) return;
+    const isBanned = user.status === "BANNED";
+    const confirmMsg = isBanned
+      ? `Unban @${user.username} so they can sign in again?`
+      : `Ban @${user.username}? They will be immediately logged out and blocked from signing in or ordering.`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setBanningUserId(user.id);
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: isBanned ? "ACTIVE" : "BANNED" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        alert(data?.error || "Failed to update ban status.");
+        return;
+      }
+      await loadUsers();
+    } catch {
+      alert("Network error while updating ban status.");
+    } finally {
+      setBanningUserId(null);
+    }
+  }
+
+  async function handleDeleteUser(user: UserProfile) {
+    if (!isMaster) return;
+    if (
+      !window.confirm(
+        `PERMANENTLY DELETE @${user.username}? This removes their account, sessions, orders, and wallet history forever.`
+      )
+    ) {
+      return;
+    }
+
+    setDeletingUserId(user.id);
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        alert(data?.error || "Failed to delete user.");
+        return;
+      }
+      setSelectedUserId(null);
+      await loadUsers();
+    } catch {
+      alert("Network error while deleting user.");
+    } finally {
+      setDeletingUserId(null);
     }
   }
 
@@ -528,9 +590,19 @@ export function UsersLiveActivityTab({ isMaster = false }: { isMaster?: boolean 
                   {getInitials(selectedUser.name)}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-bold text-[#252943]">{selectedUser.name}</h2>
                     <span className="text-xs text-[#252943]/50 font-mono">@{selectedUser.username}</span>
+                    {selectedUser.telegramUsername && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 font-mono">
+                        TG: {selectedUser.telegramUsername}
+                      </span>
+                    )}
+                    {selectedUser.status === "BANNED" && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                        BANNED
+                      </span>
+                    )}
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         selectedUser.role === "ADMIN"
@@ -551,7 +623,7 @@ export function UsersLiveActivityTab({ isMaster = false }: { isMaster?: boolean 
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-start sm:self-auto">
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => handleQuickToggleRole(selectedUser)}
@@ -577,6 +649,38 @@ export function UsersLiveActivityTab({ isMaster = false }: { isMaster?: boolean 
                   <Edit3 className="w-3 h-3" />
                   <span>Edit Profile</span>
                 </button>
+                {isMaster && !coAdminIsMaster && selectedUser.username !== "admin" && selectedUser.username !== "abir90" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleBanToggle(selectedUser)}
+                      disabled={banningUserId === selectedUser.id}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                        selectedUser.status === "BANNED"
+                          ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200"
+                          : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                      }`}
+                    >
+                      <Ban className="w-3 h-3" />
+                      <span>
+                        {banningUserId === selectedUser.id
+                          ? "Updating..."
+                          : selectedUser.status === "BANNED"
+                          ? "Unban User"
+                          : "Ban User"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteUser(selectedUser)}
+                      disabled={deletingUserId === selectedUser.id}
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>{deletingUserId === selectedUser.id ? "Deleting..." : "Delete"}</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 

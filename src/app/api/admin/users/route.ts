@@ -309,6 +309,7 @@ export async function GET(request: Request) {
       return {
         id: u.id,
         username: u.username,
+        telegramUsername: u.telegramUsername,
         name: displayName,
         role: u.role,
         status: u.status,

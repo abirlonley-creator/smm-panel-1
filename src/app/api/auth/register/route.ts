@@ -15,6 +15,14 @@ const registerSchema = z.object({
     .min(3, "Username must be at least 3 characters")
     .max(30, "Username must be under 30 characters")
     .regex(/^[a-zA-Z0-9_]+$/, "Username can only contain letters, numbers, and underscores"),
+  telegramUsername: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/^@+/, ""))
+    .refine(
+      (v) => /^[a-zA-Z0-9_]{5,32}$/.test(v),
+      "Valid Telegram username required (5–32 chars). Fake Telegram usernames will result in a ban."
+    ),
   password: z.string().min(8, "Password must be at least 8 characters"),
   email: z.string().optional().or(z.literal("")),
   turnstileToken: z.string().optional(),
@@ -57,6 +65,7 @@ export async function POST(request: Request) {
     }
 
     const cleanUsername = parsed.data.username.toLowerCase().trim();
+    const cleanTelegram = `@${parsed.data.telegramUsername}`;
     const { password, email, turnstileToken } = parsed.data;
 
     // 2. Cloudflare Turnstile Human Verification
@@ -116,6 +125,7 @@ export async function POST(request: Request) {
       const newUser = await tx.user.create({
         data: {
           username: cleanUsername,
+          telegramUsername: cleanTelegram,
           role: "USER",
           status: "ACTIVE",
           walletBalance: 0.0,

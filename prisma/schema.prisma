@@ -148,8 +148,9 @@ model ProviderRequestRecord {
 model User {
   id                 String                  @id @default(cuid())
   username           String                  @unique
+  telegramUsername   String?
   role               String                  @default("USER") // ADMIN | USER
-  status             String                  @default("ACTIVE") // ACTIVE | DISABLED | REVOKED | EXPIRED
+  status             String                  @default("ACTIVE") // ACTIVE | DISABLED | REVOKED | EXPIRED | BANNED
   walletBalance      Float                   @default(0.0) // INR wallet balance (starts at 0.0)
   passkeys           Passkey[]
   sessions           Session[]

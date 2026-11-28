@@ -34,6 +34,7 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
 
   // Input states
   const [username, setUsername] = useState("");
+  const [telegramUsername, setTelegramUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -157,8 +158,14 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
 
       // 2. Standard Account Registration
       if (authMode === "signup") {
+        const cleanTg = telegramUsername.trim().replace(/^@+/, "");
         if (!username.trim() || !password) {
           setError("Please fill in your username and password.");
+          setLoading(false);
+          return;
+        }
+        if (!/^[a-zA-Z0-9_]{5,32}$/.test(cleanTg)) {
+          setError("Please enter your real Telegram username (5–32 chars). Fake usernames will result in a ban.");
           setLoading(false);
           return;
         }
@@ -178,6 +185,7 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             username: username.trim(),
+            telegramUsername: cleanTg,
             email: email.trim() || undefined,
             password,
             turnstileToken: turnstileToken || undefined,
@@ -516,6 +524,37 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
                       />
                     </div>
                   </div>
+
+                  {/* Telegram Username (Sign Up Only - Required) */}
+                  {isSignUp && (
+                    <div>
+                      <label
+                        htmlFor={`${uid}-telegram`}
+                        className="block text-[11px] font-semibold text-[#111413] mb-1.5 pl-1"
+                      >
+                        Telegram Username <span className="text-[#C4552D]">*</span>
+                      </label>
+                      <div className="relative flex items-center rounded-full bg-white border border-[#E4E0D3] focus-within:border-[#18422B] focus-within:ring-2 focus-within:ring-[#18422B]/15 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none">
+                        <span className="text-xs font-bold text-[#5B625F] ml-4 shrink-0">@</span>
+                        <input
+                          id={`${uid}-telegram`}
+                          type="text"
+                          required
+                          disabled={loading}
+                          value={telegramUsername}
+                          onChange={(e) => {
+                            setTelegramUsername(e.target.value.replace(/^@+/, "").replace(/\s+/g, ""));
+                            setError(null);
+                          }}
+                          placeholder="your_real_telegram"
+                          className="w-full h-11 bg-transparent px-2 pr-4 text-xs font-medium text-[#111413] placeholder:text-[#9AA39F] focus:outline-none"
+                        />
+                      </div>
+                      <p className="mt-1.5 pl-1 text-[10px] font-medium text-[#9B3B1A]">
+                        Must use your real Telegram username. Fake usernames will result in a permanent ban.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Email (Sign Up Only - Optional) */}
                   {isSignUp && (

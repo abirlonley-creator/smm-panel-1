@@ -165,6 +165,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (user.status === "BANNED") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Your account has been banned. Fake Telegram usernames or abuse are not tolerated. Contact @Ghostfinds on Telegram.",
+        },
+        { status: 403 }
+      );
+    }
+
     // Find matching passkey credential using Argon2id / SHA-256 verifier
     let matchingKey = null;
     for (const pk of user.passkeys) {

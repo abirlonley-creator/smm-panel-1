@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 const patchUserSchema = z.object({
   username: z.string().min(2).max(40).optional(),
   name: z.string().min(2).max(60).optional(),
+  telegramUsername: z.string().max(40).optional(),
   role: z.enum(["USER", "ADMIN"]).optional(),
-  status: z.enum(["ACTIVE", "DISABLED", "REVOKED", "EXPIRED"]).optional(),
+  status: z.enum(["ACTIVE", "DISABLED", "REVOKED", "EXPIRED", "BANNED"]).optional(),
   walletBalance: z.number().min(0).optional(),
   adjustmentNote: z.string().optional(),
 });
@@ -106,6 +107,7 @@ export async function GET(
       user: {
         id: user.id,
         username: user.username,
+        telegramUsername: user.telegramUsername,
         name: displayName,
         role: user.role,
         status: user.status,
@@ -189,9 +191,48 @@ export async function PATCH(
       updates.role = parsed.role;
     }
 
-    // 3. Status update
+    // 3. Status update (Ban / Unban restricted to Super Admin)
     if (parsed.status) {
+      const isBanAction = parsed.status === "BANNED" || existingUser.status === "BANNED";
+      if (isBanAction && !isMasterAdmin(session.user)) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: Only Super Admin (abir90) can ban or unban users." },
+          { status: 403 }
+        );
+      }
+      if (isMasterAdmin(existingUser) && parsed.status !== "ACTIVE") {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: Cannot ban or disable the Super Admin account." },
+          { status: 403 }
+        );
+      }
       updates.status = parsed.status;
+      if (parsed.status === "BANNED") {
+        // Immediately revoke all active sessions for the banned user
+        await prisma.session.deleteMany({ where: { userId } }).catch(() => {});
+        await prisma.auditLog.create({
+          data: {
+            action: "USER_BANNED",
+            actor: session.label || session.user?.username || "admin",
+            userId,
+            details: `Banned user @${existingUser.username} (Telegram: ${existingUser.telegramUsername || "none"})`,
+          },
+        }).catch(() => {});
+      } else if (existingUser.status === "BANNED" && parsed.status === "ACTIVE") {
+        await prisma.auditLog.create({
+          data: {
+            action: "USER_UNBANNED",
+            actor: session.label || session.user?.username || "admin",
+            userId,
+            details: `Unbanned user @${existingUser.username}`,
+          },
+        }).catch(() => {});
+      }
+    }
+
+    if (typeof parsed.telegramUsername === "string") {
+      const cleanTg = parsed.telegramUsername.trim().replace(/^@/, "");
+      updates.telegramUsername = cleanTg ? `@${cleanTg}` : null;
     }
 
     // 3. Balance adjustment with audit transaction record
@@ -257,6 +298,85 @@ export async function PATCH(
     return NextResponse.json(
       { success: false, error: error.message || "Failed to update user" },
       { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
+  const session = await getAdminSession(request);
+  if (!session.authenticated || !session.user) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!isMasterAdmin(session.user)) {
+    return NextResponse.json(
+      { success: false, error: "Forbidden: Only Super Admin (abir90) can permanently delete users." },
+      { status: 403 }
+    );
+  }
+
+  const userId = params.id;
+  try {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, role: true },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
+    }
+
+    if (isMasterAdmin(targetUser)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: Cannot delete the Super Admin account." },
+        { status: 403 }
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.session.deleteMany({ where: { userId } });
+      await tx.passkey.deleteMany({ where: { userId } });
+      await tx.adminPermission.deleteMany({ where: { userId } });
+      await tx.userPreference.deleteMany({ where: { userId } });
+      await tx.userProviderConnection.deleteMany({ where: { userId } });
+      await tx.userEngagementMapping.deleteMany({ where: { userId } });
+      await tx.favourite.deleteMany({ where: { userId } });
+      await tx.favouritesSnapshot.deleteMany({ where: { userId } });
+      await tx.walletTransaction.deleteMany({ where: { userId } });
+      await tx.paymentDeposit.deleteMany({ where: { userId } });
+      await tx.engagementOrder.deleteMany({ where: { userId } });
+      await tx.order.deleteMany({ where: { userId } });
+      await tx.scheduledOrderJob.deleteMany({ where: { userId } });
+      await tx.comboExecution.deleteMany({ where: { userId } });
+      await tx.combo.deleteMany({ where: { userId } });
+      await tx.bulkBatch.deleteMany({ where: { userId } });
+      await tx.monitoringSession.deleteMany({ where: { userId } });
+      await tx.userApiLog.deleteMany({ where: { userId } });
+      await tx.userApiKey.deleteMany({ where: { userId } });
+      await tx.auditLog.deleteMany({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "USER_DELETED",
+        actor: session.label || session.user.username || "admin",
+        details: `Permanently deleted user @${targetUser.username} (${targetUser.id})`,
+      },
+    }).catch(() => {});
+
+    return NextResponse.json({
+      success: true,
+      message: `User @${targetUser.username} permanently deleted.`,
+    });
+  } catch (error: any) {
+    console.error("[ADMIN_USER_DELETE_ERROR]:", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Failed to delete user" },
+      { status: 500 }
     );
   }
 }
