@@ -578,6 +578,29 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
               ? order.deliveredShares || 0
               : order.deliveredComments || 0;
 
+      // Confirmed-Views-First Echo: for saves/shares/reposts/comments, wait until at least 1 views run is confirmed/completed
+      if (run.engagementType !== "views" && run.engagementType !== "likes" && deliveredViews < targetViews * 0.25) {
+        const confirmedViewsCount = await prisma.engagementRun.count({
+          where: {
+            engagementOrderId: run.engagementOrderId,
+            engagementType: "views",
+            status: { in: ["confirmed", "completed"] },
+          },
+        });
+        if (confirmedViewsCount === 0) {
+          await prisma.engagementRun.update({
+            where: { id: run.id },
+            data: {
+              status: "scheduled",
+              scheduledAt: new Date(now.getTime() + 4 * 60 * 1000),
+              claimedAt: null,
+              attempts: { decrement: 1 },
+            },
+          });
+          continue;
+        }
+      }
+
       if (alreadySentAuxiliary + run.quantity > allowedAuxiliary && deliveredViews < targetViews * 0.25) {
         // Postpone this auxiliary wave by 5 minutes to wait for views batches to confirm
         await prisma.engagementRun.update({

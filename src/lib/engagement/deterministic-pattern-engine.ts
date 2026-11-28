@@ -452,10 +452,12 @@ export function rateAt(
     if (fracPost <= 0.3) {
       return likeStart + (R - likeStart) * (fracPost / 0.3);
     }
-    return R;
+    // Gentle smooth micro-wave (+/- 12%) so conversion ratio breathes without spikes
+    return R * (1.0 + 0.12 * Math.sin(4.0 * Math.PI * fracPost + phase));
   } else {
     const vFrac = cumViews / Math.max(1, totalViews);
-    return avgRate * (1.0 + 0.2 * Math.sin(2.0 * Math.PI * vFrac + phase));
+    // Smooth dual-harmonic wave (+/- 18%) for organic growth without sharp jumps
+    return avgRate * (1.0 + 0.14 * Math.sin(2.0 * Math.PI * vFrac + phase) + 0.06 * Math.sin(4.0 * Math.PI * vFrac + phase * 1.3));
   }
 }
 
@@ -471,7 +473,18 @@ export function computeModulationPoint(
     const diff = (t - waves[w].centre) / waves[w].width;
     waveSum += waves[w].depth * Math.exp(-(diff * diff));
   }
-  const diurnal = disableDiurnal ? 0 : 0.15 * Math.sin((2.0 * Math.PI * (tickHour - 14.0)) / 24.0);
+  let diurnal = 0;
+  if (!disableDiurnal) {
+    diurnal = 0.15 * Math.sin((2.0 * Math.PI * (tickHour - 14.0)) / 24.0);
+    // Smooth circadian night-dip (2:00 AM - 6:30 AM BD) + gentle evening lift (7:00 PM - 11:30 PM)
+    if (tickHour >= 2.0 && tickHour <= 6.5) {
+      const nightPhase = (tickHour - 2.0) / 4.5; // 0..1
+      diurnal -= 0.25 * Math.sin(Math.PI * nightPhase);
+    } else if (tickHour >= 19.0 && tickHour <= 23.5) {
+      const evePhase = (tickHour - 19.0) / 4.5;
+      diurnal += 0.10 * Math.sin(Math.PI * evePhase);
+    }
+  }
   let m_t = 1.0 - waveSum + diurnal;
   m_t = Math.max(0.4, m_t);
   if (t >= 0.92) {
@@ -1042,6 +1055,7 @@ export function distributeEngagement(
   }
 
   let firstLikesIdx: number | null = null;
+  let lastCommentIdx = -10;
   let cumViews = 0;
   let lastMultiCombo = new Set<string>();
   let multiComboStreak = 0;
@@ -1196,10 +1210,15 @@ export function distributeEngagement(
         }
 
         if (s === "comments") {
-          // Comments minimum is 1: scatter 1 comment randomly (1, blank, 1, blank...) instead of dumping 10 at once
+          // Comments minimum is 1: scatter 1 comment randomly with a 2-batch (30-45m) cooldown when possible
+          const minGapBatches = (totals.comments || 0) <= Math.floor(N * 0.35) ? 3 : 1;
+          if (i - lastCommentIdx < minGapBatches && !isFinal12) {
+            continue;
+          }
           const commentProb = isFinal12 ? 0.65 : Math.min(0.45, Math.max(0.18, (totals.comments || 1) / Math.max(1, N * 0.6)));
           if (rng.uniform(0, 1) < commentProb && remaining.comments > 0) {
             b.comments = 1;
+            lastCommentIdx = i;
             buffers.comments = Math.max(0, buffers.comments - 1);
             remaining.comments -= 1;
             lastReleaseViews.comments = cumViews;

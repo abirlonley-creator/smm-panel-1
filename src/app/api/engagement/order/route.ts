@@ -679,8 +679,25 @@ export async function POST(request: Request) {
       let repIdx = 1;
       let cIdx = 1;
 
-      for (const b of parsed.batches) {
-        const batchScheduledAt = new Date(baseStartTime.getTime() + b.minuteOffset * 60 * 1000);
+      // Deterministic sub-minute jitter + cross-metric staggering so metrics never fire in the exact same second
+      const metricStaggerRange: Record<string, [number, number]> = {
+        views: [0, 90],
+        likes: [40, 95],
+        saves: [95, 145],
+        shares: [125, 175],
+        reposts: [130, 185],
+        comments: [155, 220],
+      };
+
+      for (let bIdx = 0; bIdx < parsed.batches.length; bIdx++) {
+        const b = parsed.batches[bIdx];
+        const baseMs = baseStartTime.getTime() + b.minuteOffset * 60 * 1000;
+        const [minS, maxS] = metricStaggerRange[b.service] || [0, 60];
+        // For tick 0 views, start immediately; otherwise apply sub-minute jitter (-45s..+75s) + metric stagger
+        const jitterSec = b.minuteOffset === 0 && b.service === "views"
+          ? 0
+          : Math.round((Math.random() * 120 - 45) + (minS + Math.random() * (maxS - minS)));
+        const batchScheduledAt = new Date(Math.max(baseStartTime.getTime(), baseMs + jitterSec * 1000));
         if (b.service === "views") {
           const runCost = Number(((b.quantity / 1000) * viewsRate).toFixed(4));
           viewsRuns.push({ runNumber: vIdx++, scheduledAt: batchScheduledAt, quantity: b.quantity, cost: runCost });
