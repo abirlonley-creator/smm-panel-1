@@ -202,9 +202,9 @@ export const TIKTOK_TIER_PRESETS: Record<string, TikTokTierPreset> = {
     },
   },
 
-  tiktok_10k_drip: {
-    id: "tiktok_10k_drip",
-    name: "TikTok 10K Drip Wave",
+  tiktok_7k_drip: {
+    id: "tiktok_7k_drip",
+    name: "TikTok 7K View Engagement",
     tagline: "2 Warmup Rounds (~27m) + 12 Drip Runs (~47m) with Likes Every 2K Views",
     badge: "~10 Hours",
     targetViews: 10200,

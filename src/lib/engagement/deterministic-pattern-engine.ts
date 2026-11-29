@@ -312,9 +312,9 @@ export const DEFAULT_PACKAGES: Record<string, PackageConfig> = {
     tagline: "Gradual, view-paced delivery",
     badge: "2 Days (48h)",
   },
-  tiktok_10k_drip: {
-    id: "tiktok_10k_drip",
-    name: "10K Drip Wave",
+  tiktok_7k_drip: {
+    id: "tiktok_7k_drip",
+    name: "7K View Engagement",
     base_views: 10200,
     views_total: 10200,
     base_duration_hours: 10,
@@ -2099,7 +2099,7 @@ export function generatePlan(
   const baseSeed = baseSeedStr || generateCryptographicSeed();
   const params = config.engineParams || DEFAULT_ENGINE_PARAMS;
 
-  if (pkg.id === "tiktok_10k_drip") {
+  if (pkg.id === "tiktok_7k_drip") {
     return generateDripWave2kLikesPlan(pkg, config, baseSeed, params);
   }
 

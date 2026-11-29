@@ -148,8 +148,8 @@ function getPresetVisuals(pkg: PackageConfig): PresetVisualMeta {
   if (id.includes("15k") || name.includes("15k")) {
     return { tierBadge: "15K", shortTitle: "Acceleration", durationShort: "3 Days", icon: Sparkles };
   }
-  if (id.includes("10k_drip")) {
-    return { tierBadge: "10K", shortTitle: "Drip Wave", durationShort: "~10h", icon: Zap, isPopular: true };
+  if (id.includes("7k_drip") || id.includes("10k_drip")) {
+    return { tierBadge: "7K", shortTitle: "View Engagement", durationShort: "~10h", icon: Zap, isPopular: true };
   }
   if (id.includes("10k") || name.includes("10k")) {
     return { tierBadge: "10K", shortTitle: "Breakthrough", durationShort: "2 Days", icon: Flame, isPopular: true };
@@ -298,13 +298,15 @@ export default function EngagementPage() {
       };
     });
 
-    const list: PackageConfig[] = rawList.filter((p): p is PackageConfig => p !== null);
+    const list: PackageConfig[] = rawList
+      .filter((p): p is PackageConfig => p !== null)
+      .filter((p) => !(platform === "Instagram" && p.id === "tiktok_7k_drip"));
 
     if (!statusData?.isAdmin) {
       return list.filter((p) => p.disabled !== true && p.enabled !== false);
     }
     return list;
-  }, [statusData?.presets, statusData?.isAdmin, currentRates, getPackagePrice]);
+  }, [statusData?.presets, statusData?.isAdmin, currentRates, getPackagePrice, platform]);
 
   // Active package definition
   const currentPackage: PackageConfig = useMemo(() => {
