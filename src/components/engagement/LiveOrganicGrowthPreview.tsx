@@ -19,6 +19,7 @@ import {
   Eye,
   Repeat,
   Info,
+  Lock,
 } from "lucide-react";
 import {
   PlanObject,
@@ -502,7 +503,36 @@ export function LiveOrganicGrowthPreview({
         )}
       </div>
 
-      {/* 3. INTERACTIVE GROWTH SVG */}
+      {/* 3. INTERACTIVE GROWTH SVG & 4. COLLAPSIBLE BATCH TABLE (Admin Only) */}
+      {!isAdmin ? (
+        <div className="p-6 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] flex flex-col items-center justify-center text-center space-y-2">
+          <div className="w-10 h-10 rounded-full bg-[#F3F1EA] border border-[#E4E0D3] flex items-center justify-center text-[#5B625F]">
+            <Lock className="w-4 h-4" />
+          </div>
+          <p className="text-xs font-bold text-[#111413]">
+            Delivery Graph &amp; Batch Schedule Locked
+          </p>
+          <p className="text-[11px] text-[#5B625F] max-w-sm">
+            Individual batch timings, quantities, and pacing curves are hidden for privacy. Your campaign will still execute automatically with randomized organic delivery.
+          </p>
+        </div>
+      ) : (
+        <>
+      {!isAdmin ? (
+        <div className="p-6 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] flex flex-col items-center justify-center text-center gap-2">
+          <div className="w-10 h-10 rounded-full bg-[#F3F1EA] border border-[#E4E0D3] flex items-center justify-center text-[#111413]">
+            <Lock className="w-4 h-4" />
+          </div>
+          <div className="text-xs font-bold text-[#111413]">
+            Delivery Graph &amp; Batch Schedule Locked
+          </div>
+          <p className="text-[11px] text-[#5B625F] max-w-md leading-relaxed">
+            Individual batch timings, quantities, and pacing curves are hidden to protect organic delivery patterns. Your campaign executes automatically at randomized intervals.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* 3. INTERACTIVE GROWTH SVG */}
       <div className="relative w-full bg-[#FAF9F5] rounded-2xl border border-[#E4E0D3] p-2.5 sm:p-4 space-y-2">
         {/* Mobile View Switcher */}
         <div className="sm:hidden flex items-center justify-between px-1 text-xs text-[#5B625F]">
@@ -1000,6 +1030,8 @@ export function LiveOrganicGrowthPreview({
             </span>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
