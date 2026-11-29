@@ -312,6 +312,19 @@ export const DEFAULT_PACKAGES: Record<string, PackageConfig> = {
     tagline: "Gradual, view-paced delivery",
     badge: "2 Days (48h)",
   },
+  tiktok_10k_drip: {
+    id: "tiktok_10k_drip",
+    name: "10K Drip Wave",
+    base_views: 10200,
+    views_total: 10200,
+    base_duration_hours: 10,
+    duration_hours: 10,
+    push_range: [500, 600],
+    price_inr: 0,
+    min_followers_note: "Any follower count",
+    tagline: "2 warmup rounds + 12 drip runs (~47m), likes every 2K views",
+    badge: "~10 Hours",
+  },
   tiktok_15k: {
     id: "tiktok_15k",
     name: "15K Acceleration",
@@ -1843,6 +1856,205 @@ export function generateCryptographicSeed(): string {
   }
 }
 
+function generateDripWave2kLikesPlan(
+  pkg: PackageConfig,
+  config: PlatformConfig,
+  baseSeed: string,
+  params: EngineParams
+): PlanObject {
+  const seedStr = `${baseSeed}:drip_wave_2k`;
+  const rng = new Mulberry32(fnv1a32(seedStr));
+  const randInt = (lo: number, hi: number) => Math.floor(rng.uniform(lo, hi + 0.9999));
+  const randSign = () => (rng.uniform(0, 1) < 0.5 ? -1 : 1);
+
+  const minViewsPerBatch = Math.max(100, config.providerMinimums.views || 100);
+  const minLikesPerBatch = Math.max(10, config.effectiveMinimums.likes || 10);
+
+  const rows: PlanRow[] = [];
+  let currentMinute = 0;
+  let cumViews = 0;
+  let cumLikes = 0;
+  let viewsSinceLastLike = 0;
+
+  // Phase 1: 2 warmup rounds of 250–290 views +- (10 to 50), ~27 min +- (1 to 5) min apart, 0 likes
+  for (let i = 0; i < 2; i++) {
+    if (i > 0) {
+      const gap = Math.max(15, 27 + randSign() * randInt(1, 5));
+      currentMinute += gap;
+    }
+    const baseV = randInt(250, 290);
+    const jitterV = randSign() * randInt(10, 50);
+    const views = Math.max(minViewsPerBatch, baseV + jitterV);
+
+    cumViews += views;
+    rows.push({
+      index: rows.length + 1,
+      tick: Math.round(currentMinute / 15),
+      minuteOffset: currentMinute,
+      clockTime: `${String(Math.floor(currentMinute / 60) % 24).padStart(2, "0")}:${String(currentMinute % 60).padStart(2, "0")}`,
+      views,
+      likes: 0,
+      saves: 0,
+      reposts: 0,
+      shares: 0,
+      comments: 0,
+      cumulativeViews: cumViews,
+      cumulativeLikes: cumLikes,
+      cumulativeSaves: 0,
+      cumulativeReposts: 0,
+      cumulativeShares: 0,
+      cumulativeComments: 0,
+    });
+  }
+
+  // Phase 2: 12 drip-feed runs of 750–867 views +- (10 to 50), ~47 min +- (1 to 5) min apart
+  // Likes start right after the 2 warmup rounds, then fire 15–20 +- (3 to 5) likes every ~2K views
+  for (let i = 0; i < 12; i++) {
+    const gap = Math.max(30, 47 + randSign() * randInt(1, 5));
+    currentMinute += gap;
+
+    const baseV = randInt(750, 867);
+    const jitterV = randSign() * randInt(10, 50);
+    const views = Math.max(minViewsPerBatch, baseV + jitterV);
+
+    let likes = 0;
+    if (i === 0) {
+      // First run after the 2 warmup rounds: kick in likes alongside views
+      const baseL = randInt(15, 20);
+      const jitterL = randSign() * randInt(3, 5);
+      likes = Math.max(minLikesPerBatch, baseL + jitterL);
+      viewsSinceLastLike = 0;
+    } else {
+      viewsSinceLastLike += views;
+      if (viewsSinceLastLike >= 2000) {
+        const baseL = randInt(15, 20);
+        const jitterL = randSign() * randInt(3, 5);
+        likes = Math.max(minLikesPerBatch, baseL + jitterL);
+        viewsSinceLastLike -= 2000;
+      }
+    }
+
+    cumViews += views;
+    cumLikes += likes;
+    rows.push({
+      index: rows.length + 1,
+      tick: Math.round(currentMinute / 15),
+      minuteOffset: currentMinute,
+      clockTime: `${String(Math.floor(currentMinute / 60) % 24).padStart(2, "0")}:${String(currentMinute % 60).padStart(2, "0")}`,
+      views,
+      likes,
+      saves: 0,
+      reposts: 0,
+      shares: 0,
+      comments: 0,
+      cumulativeViews: cumViews,
+      cumulativeLikes: cumLikes,
+      cumulativeSaves: 0,
+      cumulativeReposts: 0,
+      cumulativeShares: 0,
+      cumulativeComments: 0,
+    });
+  }
+
+  const totalDurationMinutes = rows[rows.length - 1]?.minuteOffset ?? 591;
+  const actualDurationHours = Math.max(1, Number((totalDurationMinutes / 60).toFixed(2)));
+  const totals: PlanTotals = {
+    views: cumViews,
+    likes: cumLikes,
+    saves: 0,
+    reposts: 0,
+    shares: 0,
+    comments: 0,
+  };
+  const rates: PlanRates = {
+    likes: cumViews > 0 ? cumLikes / cumViews : 0,
+    saves: 0,
+    reposts: 0,
+    shares: 0,
+    comments: 0,
+  };
+  const chips: PlanChips = {
+    totalViews: cumViews,
+    totalBatches: rows.length,
+    durationHours: actualDurationHours,
+    durationLabel: formatDurationDaysHours(actualDurationHours),
+    likes: cumLikes,
+    saves: 0,
+    reposts: 0,
+    shares: 0,
+    comments: 0,
+  };
+  const trendCurve: TrendPoint[] = rows.map((r) => ({
+    pointIndex: r.index,
+    tick: r.tick,
+    minuteOffset: r.minuteOffset,
+    clockTime: r.clockTime,
+    views: r.views,
+    cumulativeViews: r.cumulativeViews,
+    likes: r.likes,
+    cumulativeLikes: r.cumulativeLikes,
+    saves: 0,
+    cumulativeSaves: 0,
+    reposts: 0,
+    cumulativeReposts: 0,
+    shares: 0,
+    cumulativeShares: 0,
+    comments: 0,
+    cumulativeComments: 0,
+  }));
+  const batches: ScheduledBatch[] = [];
+  for (const r of rows) {
+    if (r.views > 0) {
+      batches.push({
+        tick: r.tick,
+        minuteOffset: r.minuteOffset,
+        clockTime: r.clockTime,
+        service: "views",
+        quantity: r.views,
+        cumulativeSoFar: r.cumulativeViews,
+      });
+    }
+    if (r.likes > 0) {
+      batches.push({
+        tick: r.tick,
+        minuteOffset: r.minuteOffset,
+        clockTime: r.clockTime,
+        service: "likes",
+        quantity: r.likes,
+        cumulativeSoFar: r.cumulativeLikes,
+      });
+    }
+  }
+
+  return {
+    patternId: `pattern_${seedStr}`,
+    seed: seedStr,
+    attempt: 0,
+    firstTryPass: true,
+    engineVersion: "2.0.0",
+    packageId: pkg.id,
+    packageName: pkg.name,
+    viewsTotal: cumViews,
+    durationHours: actualDurationHours,
+    durationLabel: formatDurationDaysHours(actualDurationHours),
+    totalDurationMinutes,
+    rates,
+    totals,
+    chips,
+    rows,
+    trendCurve,
+    batches,
+    phases: {
+      pushEndTick: rows[1]?.tick ?? 2,
+      gateCrossTick: rows[2]?.tick ?? 5,
+      gateViewsThreshold: 500,
+    },
+    engineParams: params,
+    flushRows: { likes: [], saves: [], shares: [], comments: [], reposts: [] },
+    flushAdds: { likes: {}, saves: {}, shares: {}, comments: {}, reposts: {} },
+  };
+}
+
 export function generatePlan(
   arg1: PlatformConfig | PackageConfig | string,
   arg2?: PackageConfig | string | number,
@@ -1886,6 +2098,10 @@ export function generatePlan(
   // Server-generated cryptographic seeds only. Never rely on client-side Math.random() in production.
   const baseSeed = baseSeedStr || generateCryptographicSeed();
   const params = config.engineParams || DEFAULT_ENGINE_PARAMS;
+
+  if (pkg.id === "tiktok_10k_drip") {
+    return generateDripWave2kLikesPlan(pkg, config, baseSeed, params);
+  }
 
   // Milestone 1 Correction 9: Compute real BD clock hour at server time (UTC+6)
   let bdStartHour = options?.bdHour ?? options?.bdStartHour;

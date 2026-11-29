@@ -148,6 +148,9 @@ function getPresetVisuals(pkg: PackageConfig): PresetVisualMeta {
   if (id.includes("15k") || name.includes("15k")) {
     return { tierBadge: "15K", shortTitle: "Acceleration", durationShort: "3 Days", icon: Sparkles };
   }
+  if (id.includes("10k_drip")) {
+    return { tierBadge: "10K", shortTitle: "Drip Wave", durationShort: "~10h", icon: Zap, isPopular: true };
+  }
   if (id.includes("10k") || name.includes("10k")) {
     return { tierBadge: "10K", shortTitle: "Breakthrough", durationShort: "2 Days", icon: Flame, isPopular: true };
   }
