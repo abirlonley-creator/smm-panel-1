@@ -8,6 +8,7 @@ import { ScheduleMode } from "@/lib/types";
 import { generateDripFeedSequence } from "@/lib/orders/drip-feed-randomizer";
 import { recordAdminAlert } from "@/lib/engagement/alert-service";
 import { getMaintenanceState } from "@/lib/maintenance/maintenance-service";
+import { refreshProviderBalanceIfLow, isProviderBalanceInsufficient } from "@/lib/provider/live-balance";
 import { z } from "zod";
 
 const createOrderSchema = z.object({
@@ -275,8 +276,9 @@ export async function POST(request: Request) {
         );
       }
 
-      // Validate provider balance if known
-      if (providerConnection && providerConnection.balance !== null && providerConnection.balance < totalCharge && !providerConnection.isMock) {
+      // Validate provider balance (refresh live from upstream if cached DB balance looks low)
+      await refreshProviderBalanceIfLow(providerConnection, totalCharge);
+      if (isProviderBalanceInsufficient(providerConnection, totalCharge) && providerConnection && providerConnection.balance !== null) {
         // Record High Priority Admin Alert (Lights up Red 1 in Admin Panel)
         await recordAdminAlert({
           severity: "high",
@@ -513,8 +515,9 @@ export async function POST(request: Request) {
       }
     }
 
-    // Validate provider balance if known
-    if (providerConnection && providerConnection.balance !== null && providerConnection.balance < totalCost && !providerConnection.isMock) {
+    // Validate provider balance (refresh live from upstream if cached DB balance looks low)
+    await refreshProviderBalanceIfLow(providerConnection, totalCost);
+    if (isProviderBalanceInsufficient(providerConnection, totalCost) && providerConnection && providerConnection.balance !== null) {
       // Record High Priority Admin Alert (Lights up Red 1 in Admin Panel)
       await recordAdminAlert({
         severity: "high",

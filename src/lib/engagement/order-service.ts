@@ -8,6 +8,7 @@ import {
 import { getAdminViewsProvider, getAdminEngagementProvider, getAdminProviderConnections } from "@/lib/provider/admin-provider";
 import { logOrderEvent } from "./event-logger";
 import { recordAdminAlert } from "./alert-service";
+import { refreshProviderBalanceIfLow, isProviderBalanceInsufficient } from "@/lib/provider/live-balance";
 import { runEngagementTick } from "./worker";
 import {
   generateOrganicDeliveryPlan,
@@ -901,17 +902,18 @@ export async function createEngagementOrderInternal(
     (totalPlannedReposts / 1000) * (zeofameRepostsService?.ratePer1000 || 0.22)
   ).toFixed(4));
 
-  const viewsProviderBalance = typeof xmediaConn.balance === "number" ? xmediaConn.balance : null;
-  const engProviderBalance = typeof likesConn.balance === "number" ? likesConn.balance : null;
+  if (totalPlannedViews > 0) {
+    await refreshProviderBalanceIfLow(xmediaConn, viewsWholesaleCost, true);
+  }
+  const hasEng = totalPlannedLikes > 0 || totalPlannedSaves > 0 || totalPlannedShares > 0 || totalPlannedReposts > 0;
+  if (hasEng) {
+    await refreshProviderBalanceIfLow(likesConn, engWholesaleCost, true);
+  }
 
   let adminOutOfBalanceProvider: string | null = null;
-  if (totalPlannedViews > 0 && viewsProviderBalance !== null && viewsProviderBalance <= 0) {
+  if (totalPlannedViews > 0 && isProviderBalanceInsufficient(xmediaConn, viewsWholesaleCost, true)) {
     adminOutOfBalanceProvider = xmediaConn.name || "Views Network";
-  } else if ((totalPlannedLikes > 0 || totalPlannedSaves > 0 || totalPlannedShares > 0 || totalPlannedReposts > 0) && engProviderBalance !== null && engProviderBalance <= 0) {
-    adminOutOfBalanceProvider = likesConn.name || "Engagement Network";
-  } else if (totalPlannedViews > 0 && viewsProviderBalance !== null && viewsProviderBalance < viewsWholesaleCost && !xmediaConn.isMock) {
-    adminOutOfBalanceProvider = xmediaConn.name || "Views Network";
-  } else if ((totalPlannedLikes > 0 || totalPlannedSaves > 0 || totalPlannedShares > 0 || totalPlannedReposts > 0) && engProviderBalance !== null && engProviderBalance < engWholesaleCost && !likesConn.isMock) {
+  } else if (hasEng && isProviderBalanceInsufficient(likesConn, engWholesaleCost, true)) {
     adminOutOfBalanceProvider = likesConn.name || "Engagement Network";
   }
 

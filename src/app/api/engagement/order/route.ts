@@ -10,6 +10,7 @@ import {
 import { getAdminViewsProvider, getAdminEngagementProvider, getAdminProviderConnections } from "@/lib/provider/admin-provider";
 import { logOrderEvent } from "@/lib/engagement/event-logger";
 import { recordAdminAlert } from "@/lib/engagement/alert-service";
+import { refreshProviderBalanceIfLow, isProviderBalanceInsufficient } from "@/lib/provider/live-balance";
 import { runEngagementTick } from "@/lib/engagement/worker";
 import { resolveTargetUrl } from "@/lib/urls/tiktok-resolver";
 import { getMaintenanceState } from "@/lib/maintenance/maintenance-service";
@@ -776,10 +777,10 @@ export async function POST(request: Request) {
     const repostsWholesaleCost = Number(((totalPlannedReposts / 1000) * (zeofameRepostsService?.ratePer1000 || 0.22)).toFixed(4));
     const commentsWholesaleCost = Number(((totalPlannedComments / 1000) * (zeofameCommentsService?.ratePer1000 || 15.00)).toFixed(4));
 
-    const checkProviderBalance = (conn: any, neededCost: number) => {
+    const checkProviderBalance = async (conn: any, neededCost: number) => {
       if (!conn || conn.isMock) return null;
-      const bal = typeof conn.balance === "number" ? conn.balance : null;
-      if (bal !== null && (bal <= 0 || bal < neededCost)) {
+      await refreshProviderBalanceIfLow(conn, neededCost, true);
+      if (isProviderBalanceInsufficient(conn, neededCost, true)) {
         return conn.name || "Provider";
       }
       return null;
@@ -789,42 +790,42 @@ export async function POST(request: Request) {
     let outOfBalanceConnId: string = xmediaConn.id;
 
     if (totalPlannedViews > 0) {
-      const failed = checkProviderBalance(xmediaConn, viewsWholesaleCost);
+      const failed = await checkProviderBalance(xmediaConn, viewsWholesaleCost);
       if (failed) {
         adminOutOfBalanceProvider = failed;
         outOfBalanceConnId = xmediaConn.id;
       }
     }
     if (!adminOutOfBalanceProvider && totalPlannedLikes > 0) {
-      const failed = checkProviderBalance(likesConn, likesWholesaleCost);
+      const failed = await checkProviderBalance(likesConn, likesWholesaleCost);
       if (failed) {
         adminOutOfBalanceProvider = failed;
         outOfBalanceConnId = likesConn.id;
       }
     }
     if (!adminOutOfBalanceProvider && totalPlannedSaves > 0) {
-      const failed = checkProviderBalance(savesConn, savesWholesaleCost);
+      const failed = await checkProviderBalance(savesConn, savesWholesaleCost);
       if (failed) {
         adminOutOfBalanceProvider = failed;
         outOfBalanceConnId = savesConn.id;
       }
     }
     if (!adminOutOfBalanceProvider && totalPlannedShares > 0) {
-      const failed = checkProviderBalance(sharesConn, sharesWholesaleCost);
+      const failed = await checkProviderBalance(sharesConn, sharesWholesaleCost);
       if (failed) {
         adminOutOfBalanceProvider = failed;
         outOfBalanceConnId = sharesConn.id;
       }
     }
     if (!adminOutOfBalanceProvider && totalPlannedReposts > 0) {
-      const failed = checkProviderBalance(repostsConn, repostsWholesaleCost);
+      const failed = await checkProviderBalance(repostsConn, repostsWholesaleCost);
       if (failed) {
         adminOutOfBalanceProvider = failed;
         outOfBalanceConnId = repostsConn.id;
       }
     }
     if (!adminOutOfBalanceProvider && totalPlannedComments > 0) {
-      const failed = checkProviderBalance(commentsConn, commentsWholesaleCost);
+      const failed = await checkProviderBalance(commentsConn, commentsWholesaleCost);
       if (failed) {
         adminOutOfBalanceProvider = failed;
         outOfBalanceConnId = commentsConn.id;
