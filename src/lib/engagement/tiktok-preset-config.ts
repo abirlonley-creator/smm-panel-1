@@ -207,7 +207,7 @@ export const TIKTOK_TIER_PRESETS: Record<string, TikTokTierPreset> = {
     name: "TikTok 7K View Engagement",
     tagline: "2 Warmup Rounds (~27m) + 12 Drip Runs (~47m) with Likes Every 2K Views",
     badge: "~10 Hours",
-    targetViews: 10200,
+    targetViews: 7000,
     targetLikes: 85,
     targetSaves: 0,
     targetShares: 0,
