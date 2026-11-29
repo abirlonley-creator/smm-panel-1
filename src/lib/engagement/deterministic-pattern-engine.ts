@@ -363,14 +363,32 @@ export const DEFAULT_TIKTOK_CONFIG: PlatformConfig = {
   engineParams: DEFAULT_ENGINE_PARAMS,
 };
 
+export const DEFAULT_INSTAGRAM_RATE_RANGES: RateRanges = {
+  likes: [0.03, 0.065],
+  saves: [0.004, 0.012],
+  reposts: [0.0, 0.0],
+  comments: [0.0, 0.0015],
+  shares: [0.004, 0.01],
+};
+
+export const DEFAULT_INSTAGRAM_ENGINE_PARAMS: EngineParams = {
+  ...DEFAULT_ENGINE_PARAMS,
+  GATE_VIEWS: 350,
+  LIKE_START: 0.04,
+  MAX_GAP_TICKS: 4,
+  MAX_REPEAT_SIZE: 2,
+  GAP_WEIGHTS: [0.40, 0.32, 0.18, 0.10],
+  SMALL_BATCH_JITTER: 95,
+};
+
 export const DEFAULT_INSTAGRAM_CONFIG: PlatformConfig = {
   platform: "Instagram",
   packages: DEFAULT_PACKAGES,
   providerMinimums: DEFAULT_INSTAGRAM_PROVIDER_MINIMUMS,
   effectiveMinimums: { comments: 1, saves: 3, views: 100, likes: 10, shares: 10, reposts: 10 },
-  rateRanges: DEFAULT_RATE_RANGES,
+  rateRanges: DEFAULT_INSTAGRAM_RATE_RANGES,
   commentsMode: "HYBRID",
-  engineParams: DEFAULT_ENGINE_PARAMS,
+  engineParams: DEFAULT_INSTAGRAM_ENGINE_PARAMS,
 };
 
 // ============================================================================

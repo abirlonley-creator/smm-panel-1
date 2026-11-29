@@ -888,6 +888,9 @@ export default function EngagementPage() {
                       type="button"
                       onClick={() => {
                         setPlatform(p);
+                        if (p === "Instagram" && selectedPackageId === "tiktok_7k_drip") {
+                          setSelectedPackageId("tiktok_2k");
+                        }
                         setErrorMsg(null);
                       }}
                       className={`p-3.5 rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between active:scale-[0.99] ${isActive
