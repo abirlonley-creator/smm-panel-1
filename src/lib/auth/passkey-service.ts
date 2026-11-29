@@ -18,6 +18,8 @@ export interface VerifyPasskeyResult {
   user?: {
     id: string;
     username: string;
+    name?: string | null;
+    telegramUsername?: string | null;
     role: string;
     status: string;
   };
@@ -402,6 +404,8 @@ export async function verifyPasskey(presentedKey: string): Promise<VerifyPasskey
     user: {
       id: matchedPasskey.user.id,
       username: matchedPasskey.user.username,
+      name: matchedPasskey.user.name,
+      telegramUsername: matchedPasskey.user.telegramUsername,
       role: matchedPasskey.user.role,
       status: matchedPasskey.user.status,
     },
@@ -534,6 +538,8 @@ export async function validateSession(token: string) {
     user: {
       id: session.user.id,
       username: session.user.username,
+      name: session.user.name,
+      telegramUsername: session.user.telegramUsername,
       role: session.user.role,
       status: session.user.status,
       providerConfig: activeConn

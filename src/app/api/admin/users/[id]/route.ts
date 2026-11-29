@@ -56,8 +56,10 @@ export async function GET(
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
     }
 
-    const primaryPasskey = user.passkeys[0];
-    const displayName = primaryPasskey?.label?.trim() || user.username;
+    const realVipPasskey = user.passkeys.find(
+      (pk) => pk.label !== "Account Password" && pk.label !== "Google Account Sign-In"
+    );
+    const displayName = (user as any).name?.trim() || realVipPasskey?.label?.trim() || user.username;
 
     // Consolidate standard and engagement orders
     const standardOrders = user.orders.map((o) => ({

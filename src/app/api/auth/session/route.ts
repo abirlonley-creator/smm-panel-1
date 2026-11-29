@@ -27,9 +27,9 @@ export async function GET(request: Request) {
 
     const isVip = userPasskeys.length > 0 || session.role === "ADMIN";
     const activePasskey = userPasskeys[0] || session.passkey;
-    const telegramUsername = (session.user as any).telegramUsername ?? null;
-    const displayName = (session.user as any).name ?? null;
-    const needsTelegramUsername = (!telegramUsername || !displayName) && !isMasterAdmin(session.user);
+    const telegramUsername = session.user.telegramUsername ?? null;
+    const displayName = session.user.name ?? null;
+    const needsTelegramUsername = !telegramUsername && !isMasterAdmin(session.user);
 
     return NextResponse.json({
       authenticated: true,

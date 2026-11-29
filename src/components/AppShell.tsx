@@ -21,6 +21,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [maintInfo, setMaintInfo] = useState<{ title?: string; message?: string; supportTelegram?: string }>({});
   const [needsTelegram, setNeedsTelegram] = useState(false);
+  const [skippedTelegram, setSkippedTelegram] = useState(false);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [tgInput, setTgInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [tgError, setTgError] = useState<string | null>(null);
@@ -33,8 +35,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
-        if (active && data?.authenticated && data?.needsTelegramUsername) {
-          setNeedsTelegram(true);
+        if (!active) return;
+        const uid = data?.user?.id || null;
+        if (uid) setSessionUserId(uid);
+        if (data?.authenticated && data?.needsTelegramUsername) {
+          const dismissed =
+            typeof window !== "undefined" && uid
+              ? window.localStorage.getItem(`aura_tg_prompt_dismissed_${uid}`) === "1"
+              : false;
+          if (!dismissed) {
+            if (typeof data?.name === "string" && data.name.trim()) {
+              setNameInput((prev) => prev || data.name.trim());
+            }
+            setNeedsTelegram(true);
+          } else {
+            setNeedsTelegram(false);
+          }
+        } else {
+          setNeedsTelegram(false);
         }
       })
       .catch(() => {});
@@ -42,6 +60,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       active = false;
     };
   }, [pathname, isLoginPage, isSignupPage, isLandingPage, isApiDocsPage, isMaintenancePage]);
+
+  function handleSkipTelegram() {
+    setSkippedTelegram(true);
+    setNeedsTelegram(false);
+    if (typeof window !== "undefined" && sessionUserId) {
+      try {
+        window.localStorage.setItem(`aura_tg_prompt_dismissed_${sessionUserId}`, "1");
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
 
   async function handleSaveTelegram(e: React.FormEvent) {
     e.preventDefault();
@@ -68,6 +98,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setTgError(data?.error || "Failed to save profile.");
       } else {
         setNeedsTelegram(false);
+        if (typeof window !== "undefined") {
+          if (sessionUserId) {
+            try {
+              window.localStorage.removeItem(`aura_tg_prompt_dismissed_${sessionUserId}`);
+            } catch {
+              // ignore
+            }
+          }
+          window.dispatchEvent(new Event("auth-changed"));
+        }
       }
     } catch {
       setTgError("Network error. Please try again.");
@@ -171,12 +211,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
-      {/* Required Profile Completion Modal (e.g. after Google Sign-In) */}
-      {needsTelegram && (
+      {/* Optional Profile Completion Modal (e.g. after Google Sign-In) */}
+      {needsTelegram && !skippedTelegram && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] bg-[#111413]/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] bg-[#111413]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
         >
           <div className="bg-[#FAF9F5] border border-[#E4E0D3] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
@@ -255,6 +295,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {tgSaving ? "Saving..." : "Save Profile & Continue"}
               </button>
+
+              <button
+                type="button"
+                disabled={tgSaving}
+                onClick={handleSkipTelegram}
+                className="w-full h-9 text-xs font-medium text-[#5B625F] hover:text-[#111413] transition-colors cursor-pointer"
+              >
+                Not now — I&apos;ll add this later
+              </button>
+              <p className="text-[11px] text-center text-[#5B625F]/80">
+                You can skip for now and add it anytime in Settings.
+              </p>
             </form>
           </div>
         </div>

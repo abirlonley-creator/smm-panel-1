@@ -9,6 +9,8 @@ export interface AuthSessionResult {
   user?: {
     id: string;
     username: string;
+    name?: string | null;
+    telegramUsername?: string | null;
     role: string;
     status: string;
     providerConfig?: {
