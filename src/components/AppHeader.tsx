@@ -117,7 +117,7 @@ export function AppHeader() {
             </span>
           )}
           <span className="text-xs font-bold text-[#111413] hidden md:inline-block">
-            {session.user?.username || session.label || "Account"}
+            @{session.user?.username || session.label || "Account"}
           </span>
         </div>
 
@@ -179,16 +179,6 @@ export function AppHeader() {
             <span className="hidden sm:inline">API Key</span>
           </Link>
         )}
-
-        {/* Settings Action */}
-        <Link
-          href="/settings"
-          title="Account Settings & VIP Passkey"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F3F1EA] border border-[#E4E0D3] text-[#111413] text-xs font-bold transition-all shadow-subtle press-scale"
-        >
-          <Sliders className="w-3.5 h-3.5 text-[#5E8C1F]" />
-          <span className="hidden sm:inline">Settings</span>
-        </Link>
 
         {/* Logout Action */}
         <button

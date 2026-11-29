@@ -148,6 +148,7 @@ model ProviderRequestRecord {
 model User {
   id                 String                  @id @default(cuid())
   username           String                  @unique
+  name               String?
   telegramUsername   String?
   role               String                  @default("USER") // ADMIN | USER
   status             String                  @default("ACTIVE") // ACTIVE | DISABLED | REVOKED | EXPIRED | BANNED

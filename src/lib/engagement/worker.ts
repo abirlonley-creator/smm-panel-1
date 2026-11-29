@@ -554,9 +554,20 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
     }
 
     // VIEWS-FIRST GATE: Ensure auxiliary engagement (likes, saves, shares, comments)
-    // is never sent before the views that justify it have actually been confirmed & delivered!
+    // is never sent before the views that justify it have been dispatched/delivered.
+    // Note: Count 'sent', 'confirmed', and 'completed' views runs so likes are NOT blocked
+    // for hours while an upstream views batch is still marked 'In progress'.
     if (run.engagementType !== "views") {
-      const deliveredViews = order.deliveredViews || 0;
+      const dispatchedViewsAgg = await prisma.engagementRun.aggregate({
+        where: {
+          engagementOrderId: run.engagementOrderId,
+          engagementType: "views",
+          status: { in: ["sent", "confirmed", "completed"] },
+        },
+        _sum: { quantity: true },
+      });
+      const dispatchedViews = dispatchedViewsAgg._sum.quantity || 0;
+      const effectiveViews = Math.max(order.deliveredViews || 0, dispatchedViews);
       const targetViews = order.plannedViews || order.baseViews || 2000;
       const targetMetric =
         run.engagementType === "likes"
@@ -567,42 +578,34 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
               ? order.plannedShares || 5
               : order.plannedComments || 2;
 
-      // Allow a baseline of at least 15 auxiliary units or proportional to views delivered so far
-      const allowedAuxiliary = Math.max(15, Math.floor((deliveredViews / targetViews) * targetMetric * 1.35));
-      const alreadySentAuxiliary =
-        run.engagementType === "likes"
-          ? order.deliveredLikes || 0
-          : run.engagementType === "saves"
-            ? order.deliveredSaves || 0
-            : (run.engagementType === "shares" || run.engagementType === "reposts")
-              ? order.deliveredShares || 0
-              : order.deliveredComments || 0;
-
-      // Confirmed-Views-First Echo: for saves/shares/reposts/comments, wait until at least 1 views run is confirmed/completed
-      if (run.engagementType !== "views" && run.engagementType !== "likes" && deliveredViews < targetViews * 0.25) {
-        const confirmedViewsCount = await prisma.engagementRun.count({
-          where: {
-            engagementOrderId: run.engagementOrderId,
-            engagementType: "views",
-            status: { in: ["confirmed", "completed"] },
+      // Require at least 1 views batch to have been sent before any auxiliary engagement
+      if (effectiveViews === 0) {
+        await prisma.engagementRun.update({
+          where: { id: run.id },
+          data: {
+            status: "scheduled",
+            scheduledAt: new Date(now.getTime() + 2 * 60 * 1000),
+            claimedAt: null,
+            attempts: { decrement: 1 },
           },
         });
-        if (confirmedViewsCount === 0) {
-          await prisma.engagementRun.update({
-            where: { id: run.id },
-            data: {
-              status: "scheduled",
-              scheduledAt: new Date(now.getTime() + 4 * 60 * 1000),
-              claimedAt: null,
-              attempts: { decrement: 1 },
-            },
-          });
-          continue;
-        }
+        continue;
       }
 
-      if (alreadySentAuxiliary + run.quantity > allowedAuxiliary && deliveredViews < targetViews * 0.25) {
-        // Postpone this auxiliary wave by 5 minutes to wait for views batches to confirm
+      // Allow a baseline of at least 15 auxiliary units or proportional to views dispatched/delivered so far
+      const allowedAuxiliary = Math.max(15, Math.floor((effectiveViews / targetViews) * targetMetric * 1.5));
+      const alreadySentAgg = await prisma.engagementRun.aggregate({
+        where: {
+          engagementOrderId: run.engagementOrderId,
+          engagementType: run.engagementType,
+          status: { in: ["sent", "confirmed", "completed"] },
+        },
+        _sum: { quantity: true },
+      });
+      const alreadySentAuxiliary = alreadySentAgg._sum.quantity || 0;
+
+      if (alreadySentAuxiliary + run.quantity > allowedAuxiliary && effectiveViews < targetViews * 0.25) {
+        // Postpone this auxiliary wave by 5 minutes to wait for more views batches
         await prisma.engagementRun.update({
           where: { id: run.id },
           data: {
@@ -1026,7 +1029,8 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
       provider: true,
       service: { include: { userProvider: true, provider: true } },
     },
-    take: 20,
+    orderBy: { sentAt: "asc" },
+    take: 100,
   });
 
   const affectedOrderIds = new Set<string>();
@@ -1068,8 +1072,13 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
         const upstreamStatus = statusRes.status.toLowerCase();
         let deliveredQty = sRun.deliveredQuantity ?? 0;
 
-        if (upstreamStatus === "completed" || upstreamStatus === "complete") {
-          deliveredQty = sRun.quantity;
+        if (upstreamStatus === "completed" || upstreamStatus === "complete" || upstreamStatus.includes("partial")) {
+          const rem = statusRes.remains !== undefined && statusRes.remains !== null
+            ? (typeof statusRes.remains === "number" ? statusRes.remains : parseInt(String(statusRes.remains), 10))
+            : 0;
+          deliveredQty = upstreamStatus.includes("partial") && !isNaN(rem)
+            ? Math.max(0, Math.min(sRun.quantity, sRun.quantity - rem))
+            : sRun.quantity;
           const timeToConfirmMs = sRun.sentAt
             ? Math.max(0, now.getTime() - sRun.sentAt.getTime())
             : null;
@@ -1089,7 +1098,7 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
             orderId: sRun.engagementOrderId,
             runId: sRun.id,
             eventType: "STATE_CHANGE",
-            message: `Run #${sRun.runNumber} (${sRun.engagementType}) confirmed delivered (${deliveredQty} units).`,
+            message: `Run #${sRun.runNumber} (${sRun.engagementType}) ${upstreamStatus.includes("partial") ? "partially " : ""}confirmed delivered (${deliveredQty}/${sRun.quantity} units).`,
           });
         } else if (upstreamStatus === "canceled" || upstreamStatus === "cancelled") {
           // Upstream cancelled: mark failed and refund

@@ -10,6 +10,12 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 
 const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Full name must be at least 2 characters")
+    .max(60, "Full name must be under 60 characters")
+    .optional(),
   username: z
     .string()
     .min(3, "Username must be at least 3 characters")
@@ -65,6 +71,7 @@ export async function POST(request: Request) {
     }
 
     const cleanUsername = parsed.data.username.toLowerCase().trim();
+    const cleanName = parsed.data.name?.trim() || cleanUsername;
     const cleanTelegram = `@${parsed.data.telegramUsername}`;
     const { password, email, turnstileToken } = parsed.data;
 
@@ -125,6 +132,7 @@ export async function POST(request: Request) {
       const newUser = await tx.user.create({
         data: {
           username: cleanUsername,
+          name: cleanName,
           telegramUsername: cleanTelegram,
           role: "USER",
           status: "ACTIVE",

@@ -56,6 +56,8 @@ export async function GET(request: Request) {
       const cleanSearch = search.replace(/^@/, "");
       whereClause.OR = [
         { username: { contains: cleanSearch, mode: "insensitive" } },
+        { name: { contains: cleanSearch, mode: "insensitive" } },
+        { telegramUsername: { contains: cleanSearch, mode: "insensitive" } },
         { id: { contains: cleanSearch, mode: "insensitive" } },
         { passkeys: { some: { label: { contains: cleanSearch, mode: "insensitive" } } } },
         { orders: { some: { orderRef: { contains: cleanSearch, mode: "insensitive" } } } },
@@ -186,7 +188,7 @@ export async function GET(request: Request) {
       const realVipPasskey = u.passkeys.find(
         (pk) => pk.label !== "Account Password" && pk.label !== "Google Account Sign-In"
       );
-      let displayName = realVipPasskey?.label?.trim() || u.username;
+      let displayName = (u as any).name?.trim() || realVipPasskey?.label?.trim() || u.username;
       if (displayName.toLowerCase() === "sakib") displayName = "Sakib";
       if (displayName.toLowerCase() === "flex") displayName = "Flex";
       if (displayName.toLowerCase() === "john") displayName = "John";

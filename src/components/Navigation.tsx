@@ -19,6 +19,7 @@ import {
   LogOut,
   LayoutDashboard,
   FileCode2,
+  Sliders,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { DEFAULT_PROVIDER_BALANCE_REFRESH_INTERVAL_MS } from "@/lib/provider/balance";
@@ -32,6 +33,7 @@ const ALL_NAV_ITEMS = [
   { href: "/api-keys", label: "API Keys", icon: KeyRound, adminOnly: false },
   { href: "/api-docs", label: "API Docs", icon: FileCode2, adminOnly: false },
   { href: "/wallet", label: "Add Funds", icon: Wallet, adminOnly: false },
+  { href: "/settings", label: "Settings", icon: Sliders, adminOnly: false },
   { href: "/services", label: "Services", icon: ListTree, adminOnly: true },
   { href: "/admin", label: "Admin Panel", icon: ShieldCheck, adminOnly: true },
 ];

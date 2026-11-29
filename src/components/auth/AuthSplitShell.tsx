@@ -33,6 +33,7 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
   const [accountType, setAccountType] = useState<"standard" | "passkey">("standard");
 
   // Input states
+  const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [telegramUsername, setTelegramUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -159,6 +160,11 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
       // 2. Standard Account Registration
       if (authMode === "signup") {
         const cleanTg = telegramUsername.trim().replace(/^@+/, "");
+        if (!fullName.trim() || fullName.trim().length < 2) {
+          setError("Please enter your full name (at least 2 characters).");
+          setLoading(false);
+          return;
+        }
         if (!username.trim() || !password) {
           setError("Please fill in your username and password.");
           setLoading(false);
@@ -184,6 +190,7 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            name: fullName.trim(),
             username: username.trim(),
             telegramUsername: cleanTg,
             email: email.trim() || undefined,
@@ -496,6 +503,35 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
                 </div>
               ) : (
                 <>
+                  {/* Full Name (Sign Up Only) */}
+                  {isSignUp && (
+                    <div>
+                      <label
+                        htmlFor={`${uid}-fullname`}
+                        className="block text-[11px] font-semibold text-[#111413] mb-1.5 pl-1"
+                      >
+                        Your Name <span className="text-[#C4552D]">*</span>
+                      </label>
+                      <div className="relative flex items-center rounded-full bg-white border border-[#E4E0D3] focus-within:border-[#18422B] focus-within:ring-2 focus-within:ring-[#18422B]/15 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none">
+                        <User className="w-4 h-4 text-[#5B625F] ml-4 shrink-0" />
+                        <input
+                          id={`${uid}-fullname`}
+                          type="text"
+                          required
+                          autoComplete="name"
+                          disabled={loading}
+                          value={fullName}
+                          onChange={(e) => {
+                            setFullName(e.target.value);
+                            setError(null);
+                          }}
+                          placeholder="e.g. Sakib Ahmed"
+                          className="w-full h-11 bg-transparent px-3 pr-4 text-xs font-medium text-[#111413] placeholder:text-[#9AA39F] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   {/* Username */}
                   <div>
                     <label
