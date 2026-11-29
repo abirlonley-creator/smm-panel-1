@@ -375,10 +375,11 @@ export const DEFAULT_INSTAGRAM_ENGINE_PARAMS: EngineParams = {
   ...DEFAULT_ENGINE_PARAMS,
   GATE_VIEWS: 350,
   LIKE_START: 0.04,
-  MAX_GAP_TICKS: 4,
+  MAX_GAP_TICKS: 6,
   MAX_REPEAT_SIZE: 2,
-  GAP_WEIGHTS: [0.40, 0.32, 0.18, 0.10],
-  SMALL_BATCH_JITTER: 95,
+  GAP_WEIGHTS: [0.22, 0.25, 0.22, 0.15, 0.10, 0.06],
+  SMALL_BATCH_THRESHOLD: 145,
+  SMALL_BATCH_JITTER: 115,
 };
 
 export const DEFAULT_INSTAGRAM_CONFIG: PlatformConfig = {
@@ -583,9 +584,22 @@ export function generateViewsBatches(
   rng: Mulberry32,
   params: EngineParams = DEFAULT_ENGINE_PARAMS
 ): Array<{ tick: number; views: number }> {
+  const sampleGapTicks = () => {
+    if (params.MAX_GAP_TICKS <= 1 || !params.GAP_WEIGHTS?.length) return 1;
+    const weights = params.GAP_WEIGHTS.slice(0, params.MAX_GAP_TICKS);
+    const totalW = weights.reduce((s, w) => s + Math.max(0, w), 0);
+    if (totalW <= 0) return 1;
+    let r = rng.uniform(0, totalW);
+    for (let k = 0; k < weights.length; k++) {
+      r -= Math.max(0, weights[k]);
+      if (r <= 0) return k + 1;
+    }
+    return weights.length;
+  };
+
   const r1 = Math.max(params.VIEW_BATCH_MIN, Math.min(Math.round(pushTotal * rng.uniform(params.PUSH_SPLIT_MIN, params.PUSH_SPLIT_MAX)), pushTotal - params.VIEW_BATCH_MIN));
   const r2 = pushTotal - r1;
-  const t2 = 1; // Strict 15-minute offset (+0m, +15m, +30m, +45m...)
+  const t2 = params.MAX_GAP_TICKS > 1 ? Math.min(2, sampleGapTicks()) : 1;
 
   const batches: Array<{ tick: number; views: number }> = [
     { tick: 0, views: r1 },
@@ -596,7 +610,7 @@ export function generateViewsBatches(
   const CAP = Math.max(Math.floor(params.CAP_FRACTION * viewsTotal), params.CAP_MIN);
 
   while (delivered < viewsTotal && currTick < T) {
-    currTick = currTick + 1; // Strictly +15 minutes per batch row
+    currTick = Math.min(T, currTick + sampleGapTicks());
     const remainingViews = viewsTotal - delivered;
 
     // Stop cleanly if remaining views fit in this final batch (or merge if < VIEW_BATCH_MIN)
