@@ -232,7 +232,7 @@ export function Navigation() {
             })}
           </div>
 
-          {/* Mobile Whop Membership, Support & Logout */}
+          {/* Mobile Whop Membership & Logout */}
           <div className="mt-6 pt-4 border-t border-[#222826] space-y-3">
             <div className="p-3.5 rounded-2xl bg-[#1B201E] border border-[#222826] space-y-2.5">
               <div className="flex items-center justify-between text-xs">
@@ -252,19 +252,6 @@ export function Navigation() {
                   )}
                 </span>
               </div>
-
-              <a
-                href="https://t.me/Ghostfinds"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-2.5 px-3 rounded-xl bg-[#229ED9]/15 hover:bg-[#229ED9]/25 border border-[#222826] text-[#229ED9] hover:text-white text-xs font-semibold flex items-center justify-between transition-all"
-              >
-                <div className="flex items-center gap-2">
-                  <Send className="w-3.5 h-3.5 text-[#229ED9]" />
-                  <span>24/7 Telegram Support</span>
-                </div>
-                <span className="text-[10px] text-emerald-400 font-bold">@Ghostfinds</span>
-              </a>
             </div>
 
             <button
@@ -333,7 +320,7 @@ export function Navigation() {
           })}
         </nav>
 
-        {/* Whop Membership & 24/7 Telegram Support Card */}
+        {/* Whop Membership Card */}
         <div className="p-3.5 mx-3 mb-4 rounded-2xl bg-[#1B201E] border border-[#222826] shadow-sm space-y-2.5">
           {/* Whop Botter Status Pill */}
           <div className="flex items-center justify-between text-xs">
@@ -353,20 +340,6 @@ export function Navigation() {
               )}
             </span>
           </div>
-
-          {/* Clean 1-Tap 24/7 Telegram Button */}
-          <a
-            href="https://t.me/Ghostfinds"
-            target="_blank"
-            rel="noreferrer"
-            className="w-full py-2 px-3 rounded-xl bg-[#229ED9]/15 hover:bg-[#229ED9]/25 border border-[#222826] text-[#229ED9] hover:text-white text-xs font-semibold flex items-center justify-between transition-all press-scale"
-          >
-            <div className="flex items-center gap-1.5">
-              <Send className="w-3.5 h-3.5 text-[#229ED9]" />
-              <span>24/7 Telegram Support</span>
-            </div>
-            <span className="text-[10px] text-emerald-400 font-bold">@Ghostfinds</span>
-          </a>
         </div>
       </aside>
     </>

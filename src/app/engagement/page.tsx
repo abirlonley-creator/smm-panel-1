@@ -1544,24 +1544,6 @@ export default function EngagementPage() {
               {renderCtaButton(false)}
             </div>
 
-            {/* Compact Telegram Support Card */}
-            <a
-              href="https://t.me/Ghostfinds"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-3.5 rounded-2xl bg-white border border-[#E4E0D3] hover:border-[#111413]/30 flex items-center justify-between gap-3 transition-colors group"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413] flex items-center justify-center shrink-0">
-                  <Send className="w-3.5 h-3.5 text-[#5E8C1F]" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-[#111413] block">24/7 Support</span>
-                  <span className="text-[11px] text-[#5B625F]">@Ghostfinds on Telegram</span>
-                </div>
-              </div>
-              <ExternalLink className="w-3.5 h-3.5 text-[#5B625F] group-hover:text-[#111413]" />
-            </a>
           </aside>
 
           {/* STICKY MOBILE / TABLET FLOATING CHECKOUT BAR */}

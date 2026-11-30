@@ -822,6 +822,7 @@ export async function deletePasskey(passkeyId: string, actor: string = "Admin"):
   }
 
   await prisma.session.deleteMany({ where: { passkeyId } }).catch(() => {});
+  await prisma.auditLog.deleteMany({ where: { action: "PASSKEY_DEVICE_BIND", actor: passkeyId } }).catch(() => {});
   await prisma.passkey.delete({ where: { id: passkeyId } });
   await prisma.accessKey.deleteMany({ where: { keyHash: passkey.keyHash } }).catch(() => {});
 

@@ -72,6 +72,7 @@ interface PasskeyData {
   isExpired: boolean;
   lastUsedAt: string | null;
   createdAt: string;
+  isDeviceBound?: boolean;
   user?: {
     id: string;
     username: string;
@@ -725,7 +726,11 @@ export default function AdminPage() {
     }
   }
 
-  async function handlePasskeyAction(id: string, action: "renew" | "revoke" | "disable" | "enable", additionalDays?: number) {
+  async function handlePasskeyAction(
+    id: string,
+    action: "renew" | "revoke" | "disable" | "enable" | "reset_device",
+    additionalDays?: number
+  ) {
     setActionLoadingId(id);
     setActionMsg(null);
     try {

@@ -616,19 +616,6 @@ export default function DedicatedPaymentPage() {
                     )}
                   </button>
                 </div>
-
-                <div className="pt-2 text-center text-xs text-[#5B625F]">
-                  Need help?{" "}
-                  <a
-                    href="https://t.me/Ghostfinds"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-bold text-[#229ED9] hover:underline inline-flex items-center gap-1"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>Telegram @Ghostfinds</span>
-                  </a>
-                </div>
               </motion.form>
             )}
 

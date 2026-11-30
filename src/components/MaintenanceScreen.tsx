@@ -127,16 +127,6 @@ export function MaintenanceScreen({
         </div>
 
         {/* Support link */}
-        <a
-          href={`https://t.me/${cleanHandle}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full py-2.5 px-4 rounded-xl bg-[#229ED9]/15 hover:bg-[#229ED9]/25 text-[#229ED9] hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors border border-[#222826]"
-        >
-          <Send className="w-3.5 h-3.5 text-[#229ED9]" />
-          <span>Support (@{cleanHandle})</span>
-        </a>
-
         {/* Administrator Access Accordion */}
         <div className="pt-2 border-t border-[#222826] space-y-3">
           {!showAdminLogin ? (

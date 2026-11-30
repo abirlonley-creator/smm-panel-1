@@ -382,7 +382,7 @@ export async function POST(request: Request) {
       where: {
         userId: user.id,
         status: "ACTIVE",
-        label: { not: "Account Password" },
+        label: { contains: "VIP", mode: "insensitive" },
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
     });
@@ -402,29 +402,29 @@ export async function POST(request: Request) {
         // Zero profit wholesale or custom VIP rate
         viewsRate = config.instagramZeroProfitVip
           ? (xmediaViewsService?.ratePer1000 ?? 0.84)
-          : (config.instagramVipPricing?.viewsUserRate ?? 0.84);
+          : (config.instagramVipPricing?.viewsUserRate ?? config.instagramPricing?.viewsUserRate ?? 0.84);
         likesRate = config.instagramZeroProfitVip
           ? (zeofameLikesService?.ratePer1000 ?? 1.10)
-          : (config.instagramVipPricing?.likesUserRate ?? 1.10);
+          : (config.instagramVipPricing?.likesUserRate ?? config.instagramPricing?.likesUserRate ?? 1.10);
         savesRate = config.instagramZeroProfitVip
           ? (zeofameSavesService?.ratePer1000 ?? 1.45)
-          : (config.instagramVipPricing?.savesUserRate ?? 1.45);
+          : (config.instagramVipPricing?.savesUserRate ?? config.instagramPricing?.savesUserRate ?? 1.45);
         sharesRate = config.instagramZeroProfitVip
           ? (zeofameSharesService?.ratePer1000 ?? 1.50)
-          : (config.instagramVipPricing?.sharesUserRate ?? 1.50);
+          : (config.instagramVipPricing?.sharesUserRate ?? config.instagramPricing?.sharesUserRate ?? 1.50);
         repostsRate = config.instagramZeroProfitVip
           ? (zeofameRepostsService?.ratePer1000 ?? 0.22)
-          : (config.instagramVipPricing?.repostsUserRate ?? 0.22);
+          : (config.instagramVipPricing?.repostsUserRate ?? config.instagramPricing?.repostsUserRate ?? 0.22);
         commentsRate = config.instagramZeroProfitVip
           ? (zeofameCommentsService?.ratePer1000 ?? 5.00)
-          : (config.instagramVipPricing?.commentsUserRate ?? 5.00);
+          : (config.instagramVipPricing?.commentsUserRate ?? config.instagramPricing?.commentsUserRate ?? 5.00);
       } else {
         // Standard user rates
-        viewsRate = config.instagramPricing?.viewsUserRate ?? (xmediaViewsService?.ratePer1000 ? xmediaViewsService.ratePer1000 * 1.5 : 1.00);
-        likesRate = config.instagramPricing?.likesUserRate ?? (zeofameLikesService?.ratePer1000 ? zeofameLikesService.ratePer1000 * 2.0 : 35.57);
-        savesRate = config.instagramPricing?.savesUserRate ?? (zeofameSavesService?.ratePer1000 ? zeofameSavesService.ratePer1000 * 2.0 : 6.70);
-        sharesRate = config.instagramPricing?.sharesUserRate ?? (zeofameSharesService?.ratePer1000 ? zeofameSharesService.ratePer1000 * 2.0 : 2.00);
-        repostsRate = config.instagramPricing?.repostsUserRate ?? (zeofameRepostsService?.ratePer1000 ? zeofameRepostsService.ratePer1000 * 2.0 : 152.45);
+        viewsRate = config.instagramPricing?.viewsUserRate ?? 1.00;
+        likesRate = config.instagramPricing?.likesUserRate ?? 35.57;
+        savesRate = config.instagramPricing?.savesUserRate ?? 6.70;
+        sharesRate = config.instagramPricing?.sharesUserRate ?? 2.00;
+        repostsRate = config.instagramPricing?.repostsUserRate ?? 152.45;
         commentsRate = config.instagramPricing?.commentsUserRate ?? 2113.92;
       }
     } else {
@@ -432,26 +432,26 @@ export async function POST(request: Request) {
         // Zero profit wholesale or custom VIP rate
         viewsRate = config.tiktokZeroProfitVip
           ? (xmediaViewsService?.ratePer1000 ?? 2.23)
-          : (config.tiktokVipPricing?.viewsUserRate ?? 2.23);
+          : (config.tiktokVipPricing?.viewsUserRate ?? config.pricing?.viewsUserRate ?? 2.23);
         likesRate = config.tiktokZeroProfitVip
           ? (zeofameLikesService?.ratePer1000 ?? 0.88)
-          : (config.tiktokVipPricing?.likesUserRate ?? 0.88);
+          : (config.tiktokVipPricing?.likesUserRate ?? config.pricing?.likesUserRate ?? 0.88);
         savesRate = config.tiktokZeroProfitVip
           ? (zeofameSavesService?.ratePer1000 ?? 0.22)
-          : (config.tiktokVipPricing?.savesUserRate ?? 0.22);
+          : (config.tiktokVipPricing?.savesUserRate ?? config.pricing?.savesUserRate ?? 0.22);
         sharesRate = config.tiktokZeroProfitVip
           ? (zeofameSharesService?.ratePer1000 ?? 0.22)
-          : (config.tiktokVipPricing?.sharesUserRate ?? 0.22);
+          : (config.tiktokVipPricing?.sharesUserRate ?? config.pricing?.sharesUserRate ?? 0.22);
         repostsRate = sharesRate;
         commentsRate = config.tiktokZeroProfitVip
           ? (zeofameCommentsService?.ratePer1000 ?? 5.00)
-          : (config.tiktokVipPricing?.commentsUserRate ?? 5.00);
+          : (config.tiktokVipPricing?.commentsUserRate ?? config.pricing?.commentsUserRate ?? 5.00);
       } else {
         // Standard user rates
-        viewsRate = config.pricing?.viewsUserRate ?? (xmediaViewsService?.ratePer1000 ? xmediaViewsService.ratePer1000 * 1.5 : 4.50);
-        likesRate = config.pricing?.likesUserRate ?? (zeofameLikesService?.ratePer1000 ? zeofameLikesService.ratePer1000 * 2.0 : 2.00);
-        savesRate = config.pricing?.savesUserRate ?? (zeofameSavesService?.ratePer1000 ? zeofameSavesService.ratePer1000 * 2.5 : 0.80);
-        sharesRate = config.pricing?.sharesUserRate ?? (zeofameSharesService?.ratePer1000 ? zeofameSharesService.ratePer1000 * 2.5 : 0.80);
+        viewsRate = config.pricing?.viewsUserRate ?? 4.50;
+        likesRate = config.pricing?.likesUserRate ?? 2.00;
+        savesRate = config.pricing?.savesUserRate ?? 0.80;
+        sharesRate = config.pricing?.sharesUserRate ?? 0.80;
         repostsRate = sharesRate;
         commentsRate = config.pricing?.commentsUserRate ?? 15.00;
       }

@@ -7,6 +7,7 @@ import { Navigation } from "@/components/Navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { AnnouncementTicker } from "@/components/AnnouncementTicker";
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
+import { BeforeYouContinueModal } from "@/components/agreement/BeforeYouContinueModal";
 import { ShieldAlert, ArrowRight } from "lucide-react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -149,7 +150,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage) {
-    return <>{children}</>;
+    return (
+      <>
+        <BeforeYouContinueModal />
+        {children}
+      </>
+    );
   }
 
   // If Under Update mode is enabled and user is NOT an admin:
@@ -157,17 +163,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // The administrator is NEVER locked out and can view and use every single panel!
   if (underMaintenance && !isAdmin) {
     return (
-      <MaintenanceScreen
-        customTitle={maintInfo.title}
-        customMessage={maintInfo.message}
-        supportTelegram={maintInfo.supportTelegram}
-        onRestored={() => setUnderMaintenance(false)}
-      />
+      <>
+        <BeforeYouContinueModal />
+        <MaintenanceScreen
+          customTitle={maintInfo.title}
+          customMessage={maintInfo.message}
+          supportTelegram={maintInfo.supportTelegram}
+          onRestored={() => setUnderMaintenance(false)}
+        />
+      </>
     );
   }
 
   return (
     <>
+      <BeforeYouContinueModal />
       <Navigation />
       <div className="lg:pl-64 flex flex-col min-h-screen">
         {/* Administrator Under Update Mode Alert Banner */}

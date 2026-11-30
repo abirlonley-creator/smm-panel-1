@@ -20,6 +20,7 @@ import {
   Repeat,
   Info,
   Lock,
+  ShieldCheck,
 } from "lucide-react";
 import {
   PlanObject,
@@ -52,6 +53,7 @@ export function LiveOrganicGrowthPreview({
   const [templateInput, setTemplateInput] = useState<string>("335");
   const [isGenerating, setIsGenerating] = useState(false);
   const [mobileGraphView, setMobileGraphView] = useState<"detailed" | "fit">("detailed");
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   // SVG dimensions (Spec: 900 x 320)
@@ -407,49 +409,58 @@ export function LiveOrganicGrowthPreview({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setShowEngagementOverlay(!showEngagementOverlay)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border cursor-pointer ${
-              showEngagementOverlay
-                ? "bg-[#111413] text-[#D4F04F] border-[#111413]"
-                : "bg-[#FAF9F5] text-[#5B625F] border-[#E4E0D3] hover:text-[#111413]"
-            }`}
-          >
-            {showEngagementOverlay ? "Signals: On" : "Signals: Off"}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleNewPatternClick}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] hover:bg-[#F3F1EA] border border-[#E4E0D3] text-[#111413] flex items-center gap-1.5 transition-colors active:scale-[0.98] cursor-pointer"
-            title="Generate a fresh organic delivery curve"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${
-                isGenerating ? "animate-spin text-[#5E8C1F]" : "text-[#5B625F]"
-              }`}
-            />
-            <span>Shuffle Curve</span>
-          </button>
-
-          {isAdmin && (
-            <div className="flex items-center gap-1.5 pl-1">
-              <span className="text-[11px] font-semibold text-[#5B625F]">#</span>
-              <input
-                type="number"
-                min="1"
-                max="999"
-                value={templateInput}
-                onChange={(e) => {
-                  setTemplateInput(e.target.value);
-                  const num = parseInt(e.target.value, 10);
-                  if (!isNaN(num) && onSelectTemplate) onSelectTemplate(num);
-                }}
-                className="w-14 px-2 py-1 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] text-xs font-bold text-[#111413] text-center focus:outline-none focus:border-[#111413]"
-                title="Admin: Template seed index"
-              />
+          {!isAdmin || !adminUnlocked ? (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] text-xs font-semibold text-[#5B625F]">
+              <Lock className="w-3.5 h-3.5 text-[#5E8C1F]" />
+              <span>Algorithmic Lock</span>
             </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowEngagementOverlay(!showEngagementOverlay)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border cursor-pointer ${
+                  showEngagementOverlay
+                    ? "bg-[#111413] text-[#D4F04F] border-[#111413]"
+                    : "bg-[#FAF9F5] text-[#5B625F] border-[#E4E0D3] hover:text-[#111413]"
+                }`}
+              >
+                {showEngagementOverlay ? "Signals: On" : "Signals: Off"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNewPatternClick}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] hover:bg-[#F3F1EA] border border-[#E4E0D3] text-[#111413] flex items-center gap-1.5 transition-colors active:scale-[0.98] cursor-pointer"
+                title="Generate a fresh organic delivery curve"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    isGenerating ? "animate-spin text-[#5E8C1F]" : "text-[#5B625F]"
+                  }`}
+                />
+                <span>Shuffle Curve</span>
+              </button>
+
+              {isAdmin && (
+                <div className="flex items-center gap-1.5 pl-1">
+                  <span className="text-[11px] font-semibold text-[#5B625F]">#</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="999"
+                    value={templateInput}
+                    onChange={(e) => {
+                      setTemplateInput(e.target.value);
+                      const num = parseInt(e.target.value, 10);
+                      if (!isNaN(num) && onSelectTemplate) onSelectTemplate(num);
+                    }}
+                    className="w-14 px-2 py-1 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] text-xs font-bold text-[#111413] text-center focus:outline-none focus:border-[#111413]"
+                    title="Admin: Template seed index"
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -504,34 +515,67 @@ export function LiveOrganicGrowthPreview({
       </div>
 
       {/* 3. INTERACTIVE GROWTH SVG & 4. COLLAPSIBLE BATCH TABLE (Admin Only) */}
-      {!isAdmin ? (
-        <div className="p-6 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] flex flex-col items-center justify-center text-center space-y-2">
-          <div className="w-10 h-10 rounded-full bg-[#F3F1EA] border border-[#E4E0D3] flex items-center justify-center text-[#5B625F]">
-            <Lock className="w-4 h-4" />
+      {!isAdmin || !adminUnlocked ? (
+        <div className="p-8 rounded-3xl bg-[#FAF9F5] border border-[#E4E0D3] flex flex-col items-center justify-center text-center space-y-4 shadow-subtle">
+          <div className="w-14 h-14 rounded-2xl bg-[#111413] flex items-center justify-center text-[#D4F04F] shadow-md ring-4 ring-[#D4F04F]/20">
+            <Lock className="w-6 h-6" />
           </div>
-          <p className="text-xs font-bold text-[#111413]">
-            Delivery Graph &amp; Batch Schedule Locked
-          </p>
-          <p className="text-[11px] text-[#5B625F] max-w-sm">
-            Individual batch timings, quantities, and pacing curves are hidden for privacy. Your campaign will still execute automatically with randomized organic delivery.
-          </p>
+          <div className="space-y-1.5 max-w-lg">
+            <div className="flex items-center justify-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-[#111413]">
+                Delivery Graph &amp; Batch Schedule Protected
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EAF0D7] text-[#5E8C1F] border border-[#D4F04F]/60">
+                LOCKED
+              </span>
+            </div>
+            <p className="text-xs text-[#5B625F] leading-relaxed">
+              Batch delivery schedule, view wave intervals, and individual micro-counts are locked to protect proprietary anti-bot routing algorithms. Both TikTok &amp; Instagram services execute dynamically with organic variance.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1 flex-wrap justify-center text-[11px] font-semibold text-[#111413]">
+            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E4E0D3] flex items-center gap-1.5 shadow-2xs">
+              ⚡ <span>{plan.rows.length} Micro-Batches</span>
+            </span>
+            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E4E0D3] flex items-center gap-1.5 shadow-2xs">
+              ⏱ <span>{plan.chips?.durationLabel || plan.durationLabel || "~10 Hours"} Gradual Delivery</span>
+            </span>
+            <span className="px-3 py-1.5 rounded-xl bg-white border border-[#E4E0D3] flex items-center gap-1.5 shadow-2xs">
+              🛡 <span>Anti-Bot Shuffling Active</span>
+            </span>
+          </div>
+
+          {isAdmin && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setAdminUnlocked(true)}
+                className="px-4 py-2 rounded-xl bg-[#111413] hover:bg-[#1B201E] text-[#D4F04F] text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm active:scale-95"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Admin: Unlock Graph &amp; Batch Schedule</span>
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <>
-      {!isAdmin ? (
-        <div className="p-6 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] flex flex-col items-center justify-center text-center gap-2">
-          <div className="w-10 h-10 rounded-full bg-[#F3F1EA] border border-[#E4E0D3] flex items-center justify-center text-[#111413]">
-            <Lock className="w-4 h-4" />
-          </div>
-          <div className="text-xs font-bold text-[#111413]">
-            Delivery Graph &amp; Batch Schedule Locked
-          </div>
-          <p className="text-[11px] text-[#5B625F] max-w-md leading-relaxed">
-            Individual batch timings, quantities, and pacing curves are hidden to protect organic delivery patterns. Your campaign executes automatically at randomized intervals.
-          </p>
-        </div>
-      ) : (
-        <>
+          {isAdmin && (
+            <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#EAF0D7] border border-[#D4F04F]/50 text-xs font-semibold text-[#111413]">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#5E8C1F]" />
+                <span>Admin Blueprint Inspection Mode (Unlocked)</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setAdminUnlocked(false)}
+                className="text-[11px] font-bold text-[#C4552D] hover:underline cursor-pointer"
+              >
+                Re-lock Blueprint
+              </button>
+            </div>
+          )}
           {/* 3. INTERACTIVE GROWTH SVG */}
       <div className="relative w-full bg-[#FAF9F5] rounded-2xl border border-[#E4E0D3] p-2.5 sm:p-4 space-y-2">
         {/* Mobile View Switcher */}

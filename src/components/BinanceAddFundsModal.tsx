@@ -460,20 +460,6 @@ export function BinanceAddFundsModal({
                   <span>Confirm payment</span>
                 )}
               </button>
-
-              {/* 24/7 Support Footer */}
-              <div className="pt-1 text-center text-xs text-gray-500">
-                <span>Need assistance? </span>
-                <a
-                  href="https://t.me/Ghostfinds"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1"
-                >
-                  <Send className="w-3 h-3 text-[#2563EB]" />
-                  <span>24/7 Support on Telegram (@Ghostfinds)</span>
-                </a>
-              </div>
             </form>
           )}
 
@@ -640,20 +626,6 @@ export function BinanceAddFundsModal({
                     <span>Verify payment</span>
                   )}
                 </button>
-              </div>
-
-              {/* 24/7 Telegram Support Footer Link */}
-              <div className="pt-1 text-center text-xs text-gray-500">
-                <span>Need assistance? Contact </span>
-                <a
-                  href="https://t.me/Ghostfinds"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1"
-                >
-                  <Send className="w-3 h-3 text-[#2563EB]" />
-                  <span>24/7 Support on Telegram (@Ghostfinds)</span>
-                </a>
               </div>
             </form>
           )}

@@ -20,6 +20,7 @@ import {
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
 import { AuthIllustration, AuthBackdropWatermark } from "./AuthIllustration";
 import { TurnstileWidget } from "./TurnstileWidget";
+import { getOrCreateDeviceId, detectEmulator } from "@/lib/security/device-fingerprint";
 
 interface AuthSplitShellProps {
   initialMode: "signin" | "signup";
@@ -132,11 +133,17 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
           return;
         }
 
+        const deviceId = getOrCreateDeviceId();
+        const emuCheck = detectEmulator();
+
         const res = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             passkey: passkey.trim(),
+            deviceId,
+            isEmulator: emuCheck.isEmulator,
+            emulatorReason: emuCheck.reason,
             turnstileToken: turnstileToken || undefined,
           }),
         });

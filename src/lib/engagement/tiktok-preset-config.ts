@@ -817,7 +817,7 @@ export const DEFAULT_TIKTOK_ENGAGEMENT_CONFIG: TikTokEngagementPresetConfig = {
     repostsUserRate: 152.45,
     commentsUserRate: 2113.92,
   },
-  tiktokZeroProfitVip: true,
+  tiktokZeroProfitVip: false,
   tiktokVipPricing: {
     viewsUserRate: 2.23,
     likesUserRate: 0.88,
@@ -826,7 +826,7 @@ export const DEFAULT_TIKTOK_ENGAGEMENT_CONFIG: TikTokEngagementPresetConfig = {
     repostsUserRate: 0.22,
     commentsUserRate: 5.00,
   },
-  instagramZeroProfitVip: true,
+  instagramZeroProfitVip: false,
   instagramVipPricing: {
     viewsUserRate: 0.84,
     likesUserRate: 1.10,
@@ -916,9 +916,9 @@ export async function saveTikTokEngagementConfigAsync(
     instagramReposts: { ...(DEFAULT_TIKTOK_ENGAGEMENT_CONFIG.instagramReposts!), ...(current.instagramReposts || {}), ...(newConfig.instagramReposts || {}) } as MetricConfigItem,
     instagramComments: { ...(DEFAULT_TIKTOK_ENGAGEMENT_CONFIG.instagramComments!), ...(current.instagramComments || {}), ...(newConfig.instagramComments || {}) } as MetricConfigItem,
     instagramPricing: { ...(DEFAULT_TIKTOK_ENGAGEMENT_CONFIG.instagramPricing!), ...(current.instagramPricing || {}), ...(newConfig.instagramPricing || {}) } as EngagementPricingConfig,
-    tiktokZeroProfitVip: newConfig.tiktokZeroProfitVip !== undefined ? newConfig.tiktokZeroProfitVip : (current.tiktokZeroProfitVip ?? true),
+    tiktokZeroProfitVip: newConfig.tiktokZeroProfitVip !== undefined ? newConfig.tiktokZeroProfitVip : (current.tiktokZeroProfitVip ?? false),
     tiktokVipPricing: { ...(DEFAULT_TIKTOK_ENGAGEMENT_CONFIG.tiktokVipPricing!), ...(current.tiktokVipPricing || {}), ...(newConfig.tiktokVipPricing || {}) } as EngagementPricingConfig,
-    instagramZeroProfitVip: newConfig.instagramZeroProfitVip !== undefined ? newConfig.instagramZeroProfitVip : (current.instagramZeroProfitVip ?? true),
+    instagramZeroProfitVip: newConfig.instagramZeroProfitVip !== undefined ? newConfig.instagramZeroProfitVip : (current.instagramZeroProfitVip ?? false),
     instagramVipPricing: { ...(DEFAULT_TIKTOK_ENGAGEMENT_CONFIG.instagramVipPricing!), ...(current.instagramVipPricing || {}), ...(newConfig.instagramVipPricing || {}) } as EngagementPricingConfig,
   };
 

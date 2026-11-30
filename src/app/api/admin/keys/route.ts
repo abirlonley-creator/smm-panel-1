@@ -22,7 +22,7 @@ const createPasskeySchema = z.object({
 
 const patchPasskeySchema = z.object({
   id: z.string().min(1, "Passkey ID is required"),
-  action: z.enum(["renew", "revoke", "disable", "enable", "edit"]),
+  action: z.enum(["renew", "revoke", "disable", "enable", "edit", "reset_device"]),
   additionalDays: z.number().int().positive().optional(),
   label: z.string().min(1).max(100).optional(),
   role: z.enum(["ADMIN", "USER"]).optional(),
@@ -56,6 +56,12 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "desc" },
     });
 
+    const deviceBindings = await prisma.auditLog.findMany({
+      where: { action: "PASSKEY_DEVICE_BIND" },
+      select: { actor: true, details: true },
+    });
+    const deviceMap = new Map(deviceBindings.map((b) => [b.actor, b.details]));
+
     const now = new Date();
     const formatted = passkeys.map((pk) => {
       let remainingDays: number | null = null;
@@ -86,6 +92,7 @@ export async function GET(request: Request) {
         lastUsedAt: pk.lastUsedAt,
         createdAt: pk.createdAt,
         user: pk.user,
+        isDeviceBound: Boolean(deviceMap.get(pk.id)),
       };
     });
 
@@ -191,6 +198,16 @@ export async function PATCH(request: Request) {
     if (action === "enable") {
       await togglePasskeyStatus(id, "ACTIVE", actor);
       return NextResponse.json({ success: true, message: "Passkey activated." });
+    }
+
+    if (action === "reset_device") {
+      await prisma.auditLog.deleteMany({
+        where: { action: "PASSKEY_DEVICE_BIND", actor: id },
+      });
+      return NextResponse.json({
+        success: true,
+        message: "Device lock reset. Passkey can now be used on a new device.",
+      });
     }
 
     if (action === "edit") {

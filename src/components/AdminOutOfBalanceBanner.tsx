@@ -89,16 +89,6 @@ export function AdminOutOfBalanceBanner({
           <span>{notified ? "Admin Notified! (Alert sent)" : "Notify Admin"}</span>
         </button>
 
-        <a
-          href={`https://t.me/Ghostfinds?text=${telegramMsg}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#0088cc] hover:bg-[#0077b5] text-white text-xs font-black transition-all shadow-subtle flex items-center justify-center gap-1.5 press-scale"
-        >
-          <Send className="w-4 h-4" />
-          <span>Send Admin a Message</span>
-        </a>
-
         {onDismiss && (
           <button
             type="button"

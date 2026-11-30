@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
   const userId = session.user.id;
   const isAdmin = isMasterAdmin(session.user);
-  const config = await getTikTokEngagementConfigAsync();
+  const config = await getTikTokEngagementConfigAsync(true);
 
   // If engagement is globally disabled by admin
   if (!config.enabled) {
@@ -54,11 +54,11 @@ export async function GET(request: Request) {
     where: {
       userId,
       status: "ACTIVE",
-      label: { not: "Account Password" },
+      label: { contains: "VIP", mode: "insensitive" },
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
     },
   });
-  const isVip = userVipPasskeys.length > 0 || Boolean(session.passkey && session.passkey.label !== "Account Password");
+  const isVip = userVipPasskeys.length > 0 || Boolean(session.passkey && session.passkey.label?.toUpperCase().includes("VIP"));
 
   const walletBalance = user?.walletBalance ?? 0;
 
@@ -290,12 +290,12 @@ export async function GET(request: Request) {
   let tiktokCommentsRate: number;
 
   if (isVip && (config.tiktokZeroProfitVip || config.tiktokVipPricing)) {
-    tiktokViewsRate = config.tiktokZeroProfitVip ? originalViewsRate : (config.tiktokVipPricing?.viewsUserRate ?? originalViewsRate);
-    tiktokLikesRate = config.tiktokZeroProfitVip ? originalLikesRate : (config.tiktokVipPricing?.likesUserRate ?? originalLikesRate);
-    tiktokSavesRate = config.tiktokZeroProfitVip ? originalSavesRate : (config.tiktokVipPricing?.savesUserRate ?? originalSavesRate);
-    tiktokSharesRate = config.tiktokZeroProfitVip ? originalSharesRate : (config.tiktokVipPricing?.sharesUserRate ?? originalSharesRate);
+    tiktokViewsRate = config.tiktokZeroProfitVip ? originalViewsRate : (config.tiktokVipPricing?.viewsUserRate ?? config.pricing?.viewsUserRate ?? originalViewsRate);
+    tiktokLikesRate = config.tiktokZeroProfitVip ? originalLikesRate : (config.tiktokVipPricing?.likesUserRate ?? config.pricing?.likesUserRate ?? originalLikesRate);
+    tiktokSavesRate = config.tiktokZeroProfitVip ? originalSavesRate : (config.tiktokVipPricing?.savesUserRate ?? config.pricing?.savesUserRate ?? originalSavesRate);
+    tiktokSharesRate = config.tiktokZeroProfitVip ? originalSharesRate : (config.tiktokVipPricing?.sharesUserRate ?? config.pricing?.sharesUserRate ?? originalSharesRate);
     tiktokRepostsRate = tiktokSharesRate;
-    tiktokCommentsRate = config.tiktokZeroProfitVip ? originalCommentsRate : (config.tiktokVipPricing?.commentsUserRate ?? originalCommentsRate);
+    tiktokCommentsRate = config.tiktokZeroProfitVip ? originalCommentsRate : (config.tiktokVipPricing?.commentsUserRate ?? config.pricing?.commentsUserRate ?? originalCommentsRate);
   } else {
     tiktokViewsRate = config.pricing?.viewsUserRate ?? 4.50;
     tiktokLikesRate = config.pricing?.likesUserRate ?? 2.00;
@@ -313,12 +313,12 @@ export async function GET(request: Request) {
   let instagramCommentsRate: number;
 
   if (isVip && (config.instagramZeroProfitVip || config.instagramVipPricing)) {
-    instagramViewsRate = config.instagramZeroProfitVip ? origIgViews : (config.instagramVipPricing?.viewsUserRate ?? origIgViews);
-    instagramLikesRate = config.instagramZeroProfitVip ? origIgLikes : (config.instagramVipPricing?.likesUserRate ?? origIgLikes);
-    instagramSavesRate = config.instagramZeroProfitVip ? origIgSaves : (config.instagramVipPricing?.savesUserRate ?? origIgSaves);
-    instagramSharesRate = config.instagramZeroProfitVip ? origIgShares : (config.instagramVipPricing?.sharesUserRate ?? origIgShares);
-    instagramRepostsRate = config.instagramZeroProfitVip ? origIgReposts : (config.instagramVipPricing?.repostsUserRate ?? origIgReposts);
-    instagramCommentsRate = config.instagramZeroProfitVip ? origIgComments : (config.instagramVipPricing?.commentsUserRate ?? origIgComments);
+    instagramViewsRate = config.instagramZeroProfitVip ? origIgViews : (config.instagramVipPricing?.viewsUserRate ?? config.instagramPricing?.viewsUserRate ?? origIgViews);
+    instagramLikesRate = config.instagramZeroProfitVip ? origIgLikes : (config.instagramVipPricing?.likesUserRate ?? config.instagramPricing?.likesUserRate ?? origIgLikes);
+    instagramSavesRate = config.instagramZeroProfitVip ? origIgSaves : (config.instagramVipPricing?.savesUserRate ?? config.instagramPricing?.savesUserRate ?? origIgSaves);
+    instagramSharesRate = config.instagramZeroProfitVip ? origIgShares : (config.instagramVipPricing?.sharesUserRate ?? config.instagramPricing?.sharesUserRate ?? origIgShares);
+    instagramRepostsRate = config.instagramZeroProfitVip ? origIgReposts : (config.instagramVipPricing?.repostsUserRate ?? config.instagramPricing?.repostsUserRate ?? origIgReposts);
+    instagramCommentsRate = config.instagramZeroProfitVip ? origIgComments : (config.instagramVipPricing?.commentsUserRate ?? config.instagramPricing?.commentsUserRate ?? origIgComments);
   } else {
     instagramViewsRate = config.instagramPricing?.viewsUserRate ?? 1.00;
     instagramLikesRate = config.instagramPricing?.likesUserRate ?? 35.57;

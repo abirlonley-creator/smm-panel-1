@@ -13,6 +13,9 @@ const loginSchema = z.object({
   username: z.string().optional(),
   password: z.string().optional(),
   passkey: z.string().optional(),
+  deviceId: z.string().optional(),
+  isEmulator: z.boolean().optional(),
+  emulatorReason: z.string().optional(),
   turnstileToken: z.string().optional(),
 });
 
@@ -53,7 +56,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { username, password, passkey, turnstileToken } = parsed.data;
+    const { username, password, passkey, deviceId, isEmulator, emulatorReason, turnstileToken } = parsed.data;
 
     // Turnstile bot challenge validation
     if (turnstileToken) {
@@ -94,6 +97,52 @@ export async function POST(request: Request) {
           },
           { status: 503 }
         );
+      }
+
+      // A. Anti-Emulator Security Check (Applies to non-admin passkeys)
+      if (isEmulator && verification.role !== "ADMIN") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Access denied: Emulators and virtual environments are blocked. Please sign in on a real physical mobile or desktop device.",
+            isEmulatorBlocked: true,
+          },
+          { status: 403 }
+        );
+      }
+
+      // B. 1 Passkey = 1 Device Binding (Strict single-device lock)
+      if (verification.passkey?.id && verification.role !== "ADMIN") {
+        const targetPasskeyId = verification.passkey.id;
+        const bindingLog = await prisma.auditLog.findFirst({
+          where: {
+            action: "PASSKEY_DEVICE_BIND",
+            actor: targetPasskeyId,
+          },
+          orderBy: { createdAt: "desc" },
+        });
+
+        if (bindingLog && bindingLog.details) {
+          if (deviceId && bindingLog.details !== deviceId) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: "This passkey is already bound to another device. Each passkey can only be used on a single device.",
+                isDeviceLocked: true,
+              },
+              { status: 403 }
+            );
+          }
+        } else if (deviceId) {
+          await prisma.auditLog.create({
+            data: {
+              action: "PASSKEY_DEVICE_BIND",
+              actor: targetPasskeyId,
+              userId: verification.user.id,
+              details: deviceId,
+            },
+          }).catch(() => {});
+        }
       }
 
       const session = await createSession(
