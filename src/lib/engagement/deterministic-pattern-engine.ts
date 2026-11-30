@@ -962,13 +962,18 @@ export function applyEndFlush(
       }
     } else {
       if (rem >= effMin) {
-        const nParts = Math.min(top3.length, Math.max(1, Math.floor(rem / effMin)), 3);
+        // For shares & reposts, prefer candidate batches that already have likes > 0
+        const preferredTargets = (s === "shares" || s === "reposts")
+          ? candidates.filter((idx) => rows[idx].likes > 0)
+          : top3;
+        const flushTargets = preferredTargets.length > 0 ? preferredTargets.slice(0, 3) : top3;
+        const nParts = Math.min(flushTargets.length, Math.max(1, Math.floor(rem / effMin)), 3);
         const partSize = Math.floor(rem / nParts);
         const leftover = rem % nParts;
         for (let pIdx = 0; pIdx < nParts; pIdx++) {
           const alloc = partSize + (pIdx === 0 ? leftover : 0);
           if (alloc >= effMin) {
-            const idx = top3[pIdx];
+            const idx = flushTargets[pIdx];
             const r = rows[idx];
             if (r[s] === 0) {
               if ((releaseSizeCounts[s][alloc] || 0) < params.MAX_REPEAT_SIZE) {
@@ -1001,6 +1006,7 @@ export function applyEndFlush(
       for (const idx of candidates) {
         const r = rows[idx];
         if (r[s] >= effMin) {
+          if ((s === "shares" || s === "reposts") && r.likes === 0) continue;
           if (!sFlush.includes(idx) && sFlush.length >= 3) continue;
           const oldVal = r[s];
           const newVal = oldVal + rem;
@@ -1244,14 +1250,22 @@ export function distributeEngagement(
         if (smallServices[s] && smallServices[s].milestones.length > 0) {
           const prog = cumViews / viewsTotal;
           if (prog >= smallServices[s].milestones[0]) {
-            const rel = smallServices[s].releases.shift()!;
-            smallServices[s].milestones.shift();
-            b[s] = rel;
-            buffers[s] -= rel;
-            remaining[s] -= rel;
-            lastReleaseViews[s] = cumViews;
-            countedViewsSinceLastRelease[s] = 0;
-            currentCombo.add(s);
+            // For shares/reposts: only release on batches that also have likes > 0
+            // AND have above-average views (avoid dumping on tiny low-engagement batches)
+            const needsLikes = s === "shares" || s === "reposts";
+            const isQualifyingBatch = !needsLikes || (b.likes > 0 && b.views >= 150);
+            if (isQualifyingBatch) {
+              const rel = smallServices[s].releases.shift()!;
+              smallServices[s].milestones.shift();
+              b[s] = rel;
+              buffers[s] -= rel;
+              remaining[s] -= rel;
+              lastReleaseViews[s] = cumViews;
+              countedViewsSinceLastRelease[s] = 0;
+              currentCombo.add(s);
+            }
+            // If not qualifying (no likes yet or batch too small), leave milestone in place
+            // and try again on the next batch that qualifies — don't skip!
           }
           continue;
         }
@@ -1276,6 +1290,10 @@ export function distributeEngagement(
         }
 
         const prob = isFinal12 ? 0.95 : b.views >= 350 ? 0.85 : b.views >= 200 ? 0.55 : 0.25;
+
+        // Shares & Reposts must only land on batches that already have likes (organic engagement gate)
+        if ((s === "shares" || s === "reposts") && b.likes === 0) continue;
+
         const shouldRel = rng.uniform(0, 1) < prob || buffers[s] >= params.GUARD * effMin;
 
         if (shouldRel && buffers[s] >= effMin) {

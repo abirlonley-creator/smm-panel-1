@@ -353,6 +353,7 @@ export default function EngagementPage() {
   // Effective package incorporating signal add-ons (never force round 10/20 fallbacks)
   const effectivePackage: PackageConfig = useMemo(() => {
     const pkgViews = currentPackage.views_total || currentPackage.base_views || 2000;
+    const isUpperTier = pkgViews >= 5000;
     const defaultSaves = pkgViews >= 50000 ? 173 : pkgViews >= 15000 ? 87 : pkgViews >= 10000 ? 63 : pkgViews >= 5000 ? 37 : 23;
     const defaultShares = pkgViews >= 50000 ? 113 : pkgViews >= 15000 ? 53 : pkgViews >= 10000 ? 37 : 23;
     const defaultReposts = pkgViews >= 15000 ? 23 : 13;
@@ -360,8 +361,8 @@ export default function EngagementPage() {
       ...currentPackage,
       likes: addOnLikes ? currentPackage.likes : 0,
       saves: addOnSaves ? ((currentPackage.saves ?? 0) > 0 ? (currentPackage.saves ?? 0) : defaultSaves) : 0,
-      shares: addOnShares ? ((currentPackage.shares ?? 0) > 0 ? (currentPackage.shares ?? 0) : defaultShares) : 0,
-      reposts: addOnReposts ? ((currentPackage.reposts ?? 0) > 0 ? (currentPackage.reposts ?? 0) : defaultReposts) : 0,
+      shares: isUpperTier && addOnShares ? ((currentPackage.shares ?? 0) > 0 ? (currentPackage.shares ?? 0) : defaultShares) : 0,
+      reposts: isUpperTier && addOnReposts ? ((currentPackage.reposts ?? 0) > 0 ? (currentPackage.reposts ?? 0) : defaultReposts) : 0,
       comments: addOnComments ? commentsCount : 0,
     };
   }, [currentPackage, addOnLikes, addOnSaves, addOnShares, addOnReposts, addOnComments, commentsCount]);
@@ -1059,37 +1060,42 @@ export default function EngagementPage() {
                     </span>
                   </button>
 
-                  {/* Shares Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => setAddOnShares(!addOnShares)}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer active:scale-[0.98] ${addOnShares
-                        ? "bg-[#111413] border-[#111413] text-white"
-                        : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
-                      }`}
-                  >
-                    <Share2 className={`w-3.5 h-3.5 ${addOnShares ? "text-[#D4F04F]" : ""}`} />
-                    <span>Shares</span>
-                    <span className={`tabular-nums text-[11px] ${addOnShares ? "text-[#D4F04F]" : "text-[#5B625F]"}`}>
-                      {((currentPackage.shares ?? 0) > 0 ? currentPackage.shares! : 10).toLocaleString()}
-                    </span>
-                  </button>
+                  {/* Shares & Reposts: Only available for 5K+ tiers to maintain organic engagement ratios */}
+                  {(currentPackage.base_views ?? 2000) >= 5000 && (
+                    <>
+                      {/* Shares Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setAddOnShares(!addOnShares)}
+                        className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer active:scale-[0.98] ${addOnShares
+                            ? "bg-[#111413] border-[#111413] text-white"
+                            : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
+                          }`}
+                      >
+                        <Share2 className={`w-3.5 h-3.5 ${addOnShares ? "text-[#D4F04F]" : ""}`} />
+                        <span>Shares</span>
+                        <span className={`tabular-nums text-[11px] ${addOnShares ? "text-[#D4F04F]" : "text-[#5B625F]"}`}>
+                          {((currentPackage.shares ?? 0) > 0 ? currentPackage.shares! : 10).toLocaleString()}
+                        </span>
+                      </button>
 
-                  {/* Reposts Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => setAddOnReposts(!addOnReposts)}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer active:scale-[0.98] ${addOnReposts
-                        ? "bg-[#111413] border-[#111413] text-white"
-                        : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
-                      }`}
-                  >
-                    <Repeat className={`w-3.5 h-3.5 ${addOnReposts ? "text-[#D4F04F]" : ""}`} />
-                    <span>Reposts</span>
-                    <span className={`tabular-nums text-[11px] ${addOnReposts ? "text-[#D4F04F]" : "text-[#5B625F]"}`}>
-                      {((currentPackage.reposts ?? 0) > 0 ? currentPackage.reposts! : 10).toLocaleString()}
-                    </span>
-                  </button>
+                      {/* Reposts Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setAddOnReposts(!addOnReposts)}
+                        className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer active:scale-[0.98] ${addOnReposts
+                            ? "bg-[#111413] border-[#111413] text-white"
+                            : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
+                          }`}
+                      >
+                        <Repeat className={`w-3.5 h-3.5 ${addOnReposts ? "text-[#D4F04F]" : ""}`} />
+                        <span>Reposts</span>
+                        <span className={`tabular-nums text-[11px] ${addOnReposts ? "text-[#D4F04F]" : "text-[#5B625F]"}`}>
+                          {((currentPackage.reposts ?? 0) > 0 ? currentPackage.reposts! : 10).toLocaleString()}
+                        </span>
+                      </button>
+                    </>
+                  )}
 
                   {/* Custom Comments Toggle */}
                   <button
