@@ -540,12 +540,13 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
 
     if (existingInFlightRun) {
       // An earlier batch for this link is already running upstream!
-      // Defer by 5 minutes and check again if still processing
+      // Keep original scheduledAt so:
+      // - if it confirms before scheduledAt, this batch runs at scheduledAt
+      // - if scheduledAt has already passed when it confirms, this batch runs immediately on the next tick
       await prisma.engagementRun.update({
         where: { id: run.id },
         data: {
           status: "scheduled",
-          scheduledAt: new Date(now.getTime() + 5 * 60 * 1000),
           claimedAt: null,
           attempts: { decrement: 1 }, // do NOT penalize attempt count for waiting
         },
