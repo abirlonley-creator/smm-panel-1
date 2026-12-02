@@ -1048,12 +1048,23 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => setCategory("financials")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${category === "financials"
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${category === "financials" && financialsSubTab === "revenue"
               ? "bg-white text-[#252943] shadow-xs"
               : "text-[#252943]/60 hover:text-[#252943]"
               }`}
           >
             💰 Finances
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateTo("deposits")}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${category === "financials" && financialsSubTab === "deposits"
+              ? "bg-white text-[#252943] shadow-xs"
+              : "text-[#252943]/60 hover:text-[#252943]"
+              }`}
+          >
+            🪙 Binance Deposits
           </button>
 
           <button

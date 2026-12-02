@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth/session";
-import { verifyAndCreditDeposit } from "@/lib/payments/binance-pay";
+import { prisma } from "@/lib/prisma";
 import { checkVerifyRateLimit } from "@/lib/payments/verify-rate-limit";
 import { z } from "zod";
 
@@ -33,37 +33,37 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = verifyDepositSchema.parse(body);
 
-    const result = await verifyAndCreditDeposit({
-      userId: session.user.id,
-      depositId: parsed.depositId,
-      txnId: parsed.txnId,
-      senderBinanceId: parsed.senderBinanceId,
-    });
+    // Auto-approval is disabled: push the deposit request to admin for manual approval
+    const targetDeposit = parsed.depositId
+      ? await prisma.paymentDeposit.findFirst({
+          where: { id: parsed.depositId, userId: session.user.id },
+        })
+      : await prisma.paymentDeposit.findFirst({
+          where: { userId: session.user.id, status: "PENDING" },
+          orderBy: { createdAt: "desc" },
+        });
 
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          requiresAdminReview: Boolean(result.requiresAdminReview),
-          autoVerifyStatus: result.autoVerifyStatus,
-          error: result.error || "Payment not found. Queued for Admin Review. Check your Binance Order ID.",
-          message: result.message,
-          failureReason: result.failureReason,
-          deposit: result.deposit,
+    if (targetDeposit && targetDeposit.status === "PENDING") {
+      await prisma.paymentDeposit.update({
+        where: { id: targetDeposit.id },
+        data: {
+          txnId: parsed.txnId.trim(),
+          senderBinanceId: parsed.senderBinanceId?.trim() || targetDeposit.senderBinanceId,
         },
-        { status: 200 }
-      );
+      });
     }
 
-    return NextResponse.json({
-      success: true,
-      verified: Boolean(result.verified),
-      alreadyCredited: Boolean(result.alreadyCredited),
-      autoVerifyStatus: result.autoVerifyStatus,
-      newBalance: result.newBalance,
-      deposit: result.deposit,
-      message: result.message,
-    });
+    return NextResponse.json(
+      {
+        success: false,
+        requiresAdminReview: true,
+        autoVerifyStatus: "MANUAL_REVIEW",
+        error: "Auto-approval is disabled. Your deposit request has been sent to the admin for manual approval.",
+        message: "Deposit request sent to admin for manual approval.",
+        deposit: targetDeposit,
+      },
+      { status: 200 }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err.message || "Payment verification failed" },

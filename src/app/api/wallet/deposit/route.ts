@@ -42,13 +42,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const DEPOSITS_FROZEN = true;
-  if (DEPOSITS_FROZEN) {
-    return NextResponse.json(
-      { success: false, error: "Deposits are temporarily paused. Please check back later." },
-      { status: 403 }
-    );
-  }
   const session = await getAuthSession(request);
   if (!session.authenticated || !session.user) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
