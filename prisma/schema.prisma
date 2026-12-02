@@ -806,3 +806,9 @@ model UserApiLog {
   @@index([apiKeyId, createdAt])
   @@map("user_api_logs")
 }
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

@@ -145,7 +145,7 @@ function NewOrderForm() {
   const [authChecking, setAuthChecking] = useState(true);
 
   useEffect(() => {
-    async function verifyAdmin() {
+    async function verifySession() {
       try {
         const res = await fetch("/api/auth/session");
         const data = await res.json();
@@ -153,18 +153,14 @@ function NewOrderForm() {
           router.replace("/login");
           return;
         }
-        if (data.role !== "ADMIN") {
-          router.replace("/engagement");
-          return;
-        }
       } catch {
-        router.replace("/engagement");
+        router.replace("/login");
         return;
       } finally {
         setAuthChecking(false);
       }
     }
-    verifyAdmin();
+    verifySession();
   }, [router]);
 
   // Mode: "NOW" (Instant / Drip) or "SCHEDULED" (BD Time Scheduler)

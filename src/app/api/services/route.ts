@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuthSession } from "@/lib/auth/session";
 import { getActiveProvider } from "@/lib/provider/adapter";
 import { syncProviderServices } from "@/lib/provider/service-sync";
+import { getDashboardConfig, computeUserRatePer1000Inr } from "@/lib/dashboard/dashboard-config";
 
 export const dynamic = "force-dynamic";
 
@@ -243,6 +244,11 @@ export async function GET(request: Request) {
       }
     }
 
+    const dashboardConfig = !isAdmin ? await getDashboardConfig() : null;
+    if (!isAdmin && dashboardConfig) {
+      where.id = { in: dashboardConfig.enabledServiceIds };
+    }
+
     // 6. Fetch services matching query (Optimized select: excludes huge text payloads for fast 0ms speed)
     let [allServices, totalServices] = await Promise.all([
       prisma.service.findMany({
@@ -316,6 +322,14 @@ export async function GET(request: Request) {
 
       return {
         ...s,
+        ratePer1000:
+          !isAdmin && dashboardConfig
+            ? computeUserRatePer1000Inr(
+                s.ratePer1000,
+                s.userProvider?.currency || s.provider?.currency,
+                dashboardConfig
+              )
+            : s.ratePer1000,
         providerEndpoint: isAdmin ? s.providerEndpoint : undefined,
         providerId: pId,
         providerName: sanitizeProviderBrand(pName),

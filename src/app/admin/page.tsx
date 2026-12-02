@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { formatProviderBalance } from "@/lib/currency";
 import { OrderMonitorTab } from "@/components/admin/OrderMonitorTab";
+import { DashboardServicesTab } from "@/components/admin/DashboardServicesTab";
 import { AlertsHealthTab } from "@/components/admin/AlertsHealthTab";
 import { BinanceDepositsTab } from "@/components/admin/BinanceDepositsTab";
 import { RevenueProfitTab } from "@/components/admin/RevenueProfitTab";
@@ -1549,6 +1550,9 @@ export default function AdminPage() {
                 </div>
               </div>
               <OrderMonitorTab />
+              <div className="mt-6">
+                <DashboardServicesTab />
+              </div>
             </div>
           ) : (
             <div className="space-y-4 animate-fadeIn">

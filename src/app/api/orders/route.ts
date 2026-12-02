@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveProvider } from "@/lib/provider/adapter";
+import { getDashboardConfig, computeUserRatePer1000Inr } from "@/lib/dashboard/dashboard-config";
 import { getAuthSession } from "@/lib/auth/session";
 import { isMasterAdmin } from "@/lib/auth/master-admin";
 import { calculateGrowthPlan } from "@/lib/scheduler/calculator";
@@ -195,6 +196,25 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+    }
+
+    // Non-admin users: enforce admin-selected service allowlist and apply currency conversion + profit %
+    if (session.user.role !== "ADMIN") {
+      const dashboardConfig = await getDashboardConfig();
+      if (!dashboardConfig.enabledServiceIds.includes(service.id)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "This service is not enabled for user orders.",
+          },
+          { status: 403 }
+        );
+      }
+      service.ratePer1000 = computeUserRatePer1000Inr(
+        service.ratePer1000,
+        providerConnection?.currency,
+        dashboardConfig
+      );
     }
 
     const unitCost = service.ratePer1000 / 1000;
