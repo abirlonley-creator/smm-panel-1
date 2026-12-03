@@ -17,15 +17,24 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
 };
 
 const SETTING_KEY = "dashboard_service_config";
+let cachedDashboardConfig: { value: DashboardConfig; expiresAt: number } | null = null;
+const DASHBOARD_CACHE_TTL_MS = 30_000;
 
-export async function getDashboardConfig(): Promise<DashboardConfig> {
+export async function getDashboardConfig(force = false): Promise<DashboardConfig> {
+  if (!force && cachedDashboardConfig && Date.now() < cachedDashboardConfig.expiresAt) {
+    return cachedDashboardConfig.value;
+  }
   try {
     const row = await prisma.systemSetting.findUnique({
       where: { key: SETTING_KEY },
     });
-    if (!row?.value) return { ...DEFAULT_DASHBOARD_CONFIG };
+    if (!row?.value) {
+      const def = { ...DEFAULT_DASHBOARD_CONFIG };
+      cachedDashboardConfig = { value: def, expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS };
+      return def;
+    }
     const parsed = JSON.parse(row.value);
-    return {
+    const result: DashboardConfig = {
       enabledServiceIds: Array.isArray(parsed.enabledServiceIds)
         ? parsed.enabledServiceIds.filter((id: unknown) => typeof id === "string")
         : [],
@@ -46,6 +55,8 @@ export async function getDashboardConfig(): Promise<DashboardConfig> {
           ? parsed.gbpToInrRate
           : DEFAULT_DASHBOARD_CONFIG.gbpToInrRate,
     };
+    cachedDashboardConfig = { value: result, expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS };
+    return result;
   } catch {
     return { ...DEFAULT_DASHBOARD_CONFIG };
   }
@@ -89,6 +100,7 @@ export async function saveDashboardConfig(config: Partial<DashboardConfig>): Pro
     create: { key: SETTING_KEY, value: JSON.stringify(next) },
   });
 
+  cachedDashboardConfig = { value: next, expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS };
   return next;
 }
 

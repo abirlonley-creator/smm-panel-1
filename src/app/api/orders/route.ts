@@ -905,7 +905,20 @@ export async function GET(request: Request) {
         where,
         include: {
           service: {
-            include: {
+            select: {
+              id: true,
+              externalId: true,
+              name: true,
+              platform: true,
+              category: true,
+              ratePer1000: true,
+              minQuantity: true,
+              maxQuantity: true,
+              refillSupported: true,
+              cancelSupported: true,
+              dripFeedSupported: true,
+              userProviderId: true,
+              providerId: true,
               userProvider: { select: { id: true, name: true, apiUrl: true, currency: true } },
               provider: { select: { id: true, name: true, currency: true } },
             },
@@ -933,6 +946,15 @@ export async function GET(request: Request) {
             orderBy: { runNumber: "asc" },
           },
           steps: {
+            select: {
+              id: true,
+              stepNumber: true,
+              quantity: true,
+              status: true,
+              scheduledTime: true,
+              providerOrderId: true,
+              errorMessage: true,
+            },
             orderBy: { stepNumber: "asc" },
           },
         },

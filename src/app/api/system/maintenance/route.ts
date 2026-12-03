@@ -4,9 +4,18 @@ import { getAuthSession } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
+let cachedMaintenance: { state: Awaited<ReturnType<typeof getMaintenanceState>>; expiresAt: number } | null = null;
+
 export async function GET(request: Request) {
   try {
-    const state = await getMaintenanceState();
+    const now = Date.now();
+    const state =
+      cachedMaintenance && now < cachedMaintenance.expiresAt
+        ? cachedMaintenance.state
+        : await getMaintenanceState().then((s) => {
+            cachedMaintenance = { state: s, expiresAt: Date.now() + 30_000 };
+            return s;
+          });
     const session = await getAuthSession(request);
     const isAdmin = Boolean(session.authenticated && session.role === "ADMIN");
 

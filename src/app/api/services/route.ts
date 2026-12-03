@@ -280,6 +280,7 @@ export async function GET(request: Request) {
           { externalId: "asc" },
           { ratePer1000: "asc" },
         ],
+        take: paginationRequested ? undefined : 500,
       }),
       prisma.service.count({ where }),
     ]);
