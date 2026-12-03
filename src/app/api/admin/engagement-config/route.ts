@@ -17,12 +17,37 @@ import {
   type TikTokEngagementPresetConfig,
 } from "@/lib/engagement/tiktok-preset-config";
 import { getAdminViewsProvider, getAdminEngagementProvider } from "@/lib/provider/admin-provider";
+import { getDashboardConfig } from "@/lib/dashboard/dashboard-config";
+
+function convertRateToInr(
+  rawRate: number,
+  currency: string | null | undefined,
+  fx: { eurToInrRate: number; usdToInrRate: number; gbpToInrRate: number }
+): number {
+  const code = (currency || "INR").trim().toUpperCase();
+  let inr = rawRate;
+  if (code === "EUR") inr = rawRate * fx.eurToInrRate;
+  else if (code === "USD") inr = rawRate * fx.usdToInrRate;
+  else if (code === "GBP") inr = rawRate * fx.gbpToInrRate;
+  return Number(inr.toFixed(4));
+}
 
 async function resolveAllWholesaleRates(config: TikTokEngagementPresetConfig) {
-  const [adminViews, adminEng] = await Promise.all([
+  const [adminViews, adminEng, dashCfg] = await Promise.all([
     getAdminViewsProvider().catch(() => null),
     getAdminEngagementProvider().catch(() => null),
+    getDashboardConfig().catch(() => ({
+      eurToInrRate: 90,
+      usdToInrRate: 85,
+      gbpToInrRate: 108,
+    })),
   ]);
+
+  const fx = {
+    eurToInrRate: dashCfg.eurToInrRate || 90,
+    usdToInrRate: dashCfg.usdToInrRate || 85,
+    gbpToInrRate: dashCfg.gbpToInrRate || 108,
+  };
 
   const defaultViewsConnId = adminViews?.connectionRecord?.id;
   const defaultEngConnId = adminEng?.connectionRecord?.id;
@@ -44,10 +69,15 @@ async function resolveAllWholesaleRates(config: TikTokEngagementPresetConfig) {
             { externalId: serviceId },
           ],
         },
+        include: {
+          userProvider: { select: { currency: true } },
+          provider: { select: { currency: true } },
+        },
       });
       const maxSensibleRate = Math.max(50, fallbackRate * 25);
       if (srv && typeof srv.ratePer1000 === "number" && srv.ratePer1000 > 0 && srv.ratePer1000 <= maxSensibleRate) {
-        return srv.ratePer1000;
+        const cur = srv.userProvider?.currency || srv.provider?.currency || "INR";
+        return convertRateToInr(srv.ratePer1000, cur, fx);
       }
     }
 
@@ -62,11 +92,16 @@ async function resolveAllWholesaleRates(config: TikTokEngagementPresetConfig) {
         userProviderId: { not: null },
         ratePer1000: { gt: 0, lte: maxSensibleRate },
       },
+      include: {
+        userProvider: { select: { currency: true } },
+        provider: { select: { currency: true } },
+      },
       orderBy: { ratePer1000: "asc" },
     });
 
     if (fallbackSrv && typeof fallbackSrv.ratePer1000 === "number" && fallbackSrv.ratePer1000 > 0) {
-      return fallbackSrv.ratePer1000;
+      const cur = fallbackSrv.userProvider?.currency || fallbackSrv.provider?.currency || "INR";
+      return convertRateToInr(fallbackSrv.ratePer1000, cur, fx);
     }
 
     return fallbackRate;
@@ -124,25 +159,39 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
 
-  const [config, presets, presetsList] = await Promise.all([
+  const [config, presets, presetsList, dashCfg] = await Promise.all([
     getTikTokEngagementConfigAsync(true),
     getAllTikTokPresetsRecordAsync(true),
     getAllTikTokPresetsAsync(true),
+    getDashboardConfig().catch(() => ({ eurToInrRate: 90, usdToInrRate: 85, gbpToInrRate: 108 })),
   ]);
 
-  // Resolve live wholesale rates strictly from the admin-assigned SMM providers & service IDs
+  const fx = {
+    eurToInrRate: dashCfg.eurToInrRate || 90,
+    usdToInrRate: dashCfg.usdToInrRate || 85,
+    gbpToInrRate: dashCfg.gbpToInrRate || 108,
+  };
+
+  // Resolve live wholesale rates strictly from the admin-assigned SMM providers & service IDs (converted to INR)
   const { originalRates, instagramOriginalRates } = await resolveAllWholesaleRates(config);
 
-  // Build a map of all services across admin providers for instant live rate preview in admin UI
+  // Build a map of all services across admin providers for instant live rate preview in admin UI (converted to INR)
   const allServices = await prisma.service.findMany({
     where: { userProviderId: { not: null } },
-    select: { userProviderId: true, providerServiceId: true, externalId: true, ratePer1000: true },
+    select: {
+      userProviderId: true,
+      providerServiceId: true,
+      externalId: true,
+      ratePer1000: true,
+      userProvider: { select: { currency: true } },
+    },
   });
   const providerServicesMap: Record<string, number> = {};
   for (const s of allServices) {
     if (s.userProviderId && s.ratePer1000) {
-      if (s.providerServiceId) providerServicesMap[`${s.userProviderId}:${s.providerServiceId}`] = s.ratePer1000;
-      if (s.externalId) providerServicesMap[`${s.userProviderId}:${s.externalId}`] = s.ratePer1000;
+      const inrRate = convertRateToInr(s.ratePer1000, s.userProvider?.currency, fx);
+      if (s.providerServiceId) providerServicesMap[`${s.userProviderId}:${s.providerServiceId}`] = inrRate;
+      if (s.externalId) providerServicesMap[`${s.userProviderId}:${s.externalId}`] = inrRate;
     }
   }
 
