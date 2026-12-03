@@ -353,6 +353,47 @@ export const DEFAULT_PACKAGES: Record<string, PackageConfig> = {
   },
 };
 
+/**
+ * Builds a dynamic PackageConfig for any custom view count (TikTok or Instagram),
+ * calculating duration, push range, likes, saves, shares, reposts, and comments
+ * directly from organic delivery logic ratios.
+ */
+export function buildDynamicPackageConfig(
+  views: number,
+  platform: "TikTok" | "Instagram" = "TikTok"
+): PackageConfig {
+  const v = Math.max(500, Math.min(1_000_000, Math.round(Number(views) || 2000)));
+  const durationHours =
+    v <= 2500 ? 6 : v <= 6000 ? 12 : v <= 12000 ? 24 : v <= 25000 ? 48 : v <= 40000 ? 72 : 120;
+  const isUpperTier = v >= 5000;
+  const likes = Math.max(15, Math.round(v * 0.036));
+  const saves = v >= 2000 ? Math.max(10, Math.round(v * 0.0055)) : 0;
+  const shares = isUpperTier ? Math.max(13, Math.round(v * 0.0035)) : 0;
+  const reposts = platform === "TikTok" && isUpperTier ? Math.max(11, Math.round(v * 0.0022)) : 0;
+  const comments = isUpperTier ? Math.max(3, Math.round(v * 0.0007)) : 0;
+  const pushMin = Math.max(200, Math.round(v * 0.08));
+  const pushMax = Math.max(pushMin + 100, Math.round(v * 0.16));
+
+  return {
+    id: `custom_${v}`,
+    name: `${v.toLocaleString()} Custom Views`,
+    base_views: v,
+    views_total: v,
+    base_duration_hours: durationHours,
+    duration_hours: durationHours,
+    push_range: [pushMin, pushMax],
+    price_inr: 0,
+    likes,
+    saves,
+    shares,
+    reposts,
+    comments,
+    min_followers_note: "Dynamic organic scaling",
+    tagline: "Auto-calculated intervals & signals",
+    badge: `${durationHours >= 24 ? `${Math.round(durationHours / 24)}d` : `${durationHours}h`}`,
+  };
+}
+
 export const DEFAULT_TIKTOK_CONFIG: PlatformConfig = {
   platform: "TikTok",
   packages: DEFAULT_PACKAGES,

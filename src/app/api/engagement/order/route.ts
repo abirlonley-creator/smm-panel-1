@@ -18,6 +18,7 @@ import {
   generateOrganicDeliveryPlan,
   generateTikTokAlgorithmicPlan,
 } from "@/lib/engagement/organic-pacing-engine";
+import { buildDynamicPackageConfig } from "@/lib/engagement/deterministic-pattern-engine";
 import { z } from "zod";
 
 const createEngagementOrderSchema = z.object({
@@ -188,8 +189,38 @@ export async function POST(request: Request) {
       );
     }
 
-    const preset = await getTikTokPresetByIdAsync(parsed.presetId || parsed.presetName);
-    if (preset && (preset.disabled === true || preset.enabled === false)) {
+    const isCustomViewsOrder = typeof parsed.presetId === "string" && parsed.presetId.startsWith("custom_");
+    let preset = await getTikTokPresetByIdAsync(parsed.presetId || parsed.presetName);
+    if (isCustomViewsOrder) {
+      const customViews = Math.max(
+        500,
+        Math.min(1_000_000, Math.round(Number(parsed.presetId.replace("custom_", "")) || 2000))
+      );
+      const dyn = buildDynamicPackageConfig(customViews, platform);
+      const fallbackTierId =
+        customViews >= 50000
+          ? "tiktok_50k"
+          : customViews >= 15000
+            ? "tiktok_15k"
+            : customViews >= 10000
+              ? "tiktok_10k"
+              : customViews >= 5000
+                ? "tiktok_5k"
+                : "tiktok_2k";
+      const baseTemplate = await getTikTokPresetByIdAsync(fallbackTierId);
+      preset = {
+        ...baseTemplate,
+        id: dyn.id,
+        name: dyn.name,
+        enabled: true,
+        disabled: false,
+        targetViews: dyn.views_total ?? customViews,
+        durationHours: dyn.duration_hours || 24,
+        targetLikes: dyn.likes ?? 0,
+        targetSaves: dyn.saves ?? 0,
+        targetShares: dyn.shares ?? 0,
+      };
+    } else if (preset && (preset.disabled === true || preset.enabled === false)) {
       return NextResponse.json(
         {
           success: false,

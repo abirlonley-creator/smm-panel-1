@@ -40,6 +40,7 @@ import { LiveOrganicGrowthPreview } from "@/components/engagement/LiveOrganicGro
 import {
   generatePattern,
   DEFAULT_PACKAGES,
+  buildDynamicPackageConfig,
   PackageConfig,
   DeterministicPlan,
   DEFAULT_PROVIDER_MINIMUMS,
@@ -186,6 +187,8 @@ export default function EngagementPage() {
   // Selected platform & package
   const [platform, setPlatform] = useState<"TikTok" | "Instagram">("TikTok");
   const [selectedPackageId, setSelectedPackageId] = useState<string>("tiktok_2k");
+  const [useCustomViews, setUseCustomViews] = useState<boolean>(false);
+  const [customViewsInput, setCustomViewsInput] = useState<number>(3500);
 
   // Add-ons state (2K Starter defaults to Views + Likes only; 5K+ enables Saves & Comments)
   const [addOnLikes, setAddOnLikes] = useState<boolean>(true);
@@ -308,16 +311,24 @@ export default function EngagementPage() {
     return list;
   }, [statusData?.presets, statusData?.isAdmin, currentRates, getPackagePrice, platform]);
 
-  // Active package definition
+  // Active package definition (supports both preset tiers and custom view counts)
   const currentPackage: PackageConfig = useMemo(() => {
+    if (useCustomViews) {
+      const dyn = buildDynamicPackageConfig(customViewsInput, platform);
+      return {
+        ...dyn,
+        price_inr: getPackagePrice(dyn, currentRates),
+      };
+    }
     const found = packagesList.find(
       (p) => p.id === selectedPackageId && (statusData?.isAdmin || (p.disabled !== true && p.enabled !== false))
     );
     return found || packagesList[0] || DEFAULT_PACKAGES.tiktok_2k;
-  }, [packagesList, selectedPackageId, statusData?.isAdmin]);
+  }, [useCustomViews, customViewsInput, platform, currentRates, getPackagePrice, packagesList, selectedPackageId, statusData?.isAdmin]);
 
   const handleSelectPackage = useCallback(
     (pkgId: string) => {
+      setUseCustomViews(false);
       setSelectedPackageId(pkgId);
       const targetPkg = packagesList.find((p) => p.id === pkgId) || DEFAULT_PACKAGES[pkgId] || DEFAULT_PACKAGES.tiktok_2k;
       const pkgViews = targetPkg.views_total || targetPkg.base_views || 2000;
@@ -333,6 +344,27 @@ export default function EngagementPage() {
       }
     },
     [packagesList]
+  );
+
+  const handleCustomViewsChange = useCallback(
+    (rawVal: number) => {
+      const clamped = Math.max(500, Math.min(1_000_000, Math.round(rawVal || 500)));
+      setUseCustomViews(true);
+      setCustomViewsInput(clamped);
+      const isUpperTier = clamped >= 5000;
+      setAddOnLikes(true);
+      setAddOnSaves(clamped >= 2000);
+      if (!isUpperTier) {
+        setAddOnShares(false);
+        setAddOnReposts(false);
+        setAddOnComments(false);
+      } else {
+        setAddOnComments(true);
+        const dyn = buildDynamicPackageConfig(clamped, platform);
+        setCommentsCount(dyn.comments || 4);
+      }
+    },
+    [platform]
   );
 
   // Calculated start time
@@ -951,7 +983,7 @@ export default function EngagementPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
                   {packagesList.map((pkg, idx) => {
-                    const isSelected = currentPackage.id === pkg.id;
+                    const isSelected = !useCustomViews && currentPackage.id === pkg.id;
                     const meta = getPresetVisuals(pkg);
                     const Icon = meta.icon;
 
@@ -1011,6 +1043,60 @@ export default function EngagementPage() {
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Custom Any-Amount Views Input (TikTok & Instagram) */}
+                <div
+                  className={`p-3.5 rounded-2xl border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    useCustomViews
+                      ? "bg-[#FAF9F5] border-2 border-[#111413]"
+                      : "bg-white border-[#E4E0D3]"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                        useCustomViews
+                          ? "bg-[#111413] text-[#D4F04F]"
+                          : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]"
+                      }`}
+                    >
+                      <Eye className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-[#111413]">
+                        Custom Views Amount ({platform})
+                      </div>
+                      <div className="text-[11px] text-[#5B625F]">
+                        Enter any views (500 – 1,000,000). Likes, shares, reposts &amp; intervals auto-scale.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={500}
+                      max={1000000}
+                      step={100}
+                      value={customViewsInput}
+                      onFocus={() => {
+                        if (!useCustomViews) handleCustomViewsChange(customViewsInput);
+                      }}
+                      onChange={(e) => handleCustomViewsChange(Number(e.target.value))}
+                      className="w-36 px-3 py-2 rounded-xl border border-[#E4E0D3] bg-white text-sm font-extrabold text-[#111413] tabular-nums outline-none focus:border-[#111413]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCustomViewsChange(customViewsInput)}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        useCustomViews
+                          ? "bg-[#111413] text-[#D4F04F]"
+                          : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413] hover:border-[#111413]/40"
+                      }`}
+                    >
+                      {useCustomViews ? "Active" : "Use Custom"}
+                    </button>
+                  </div>
                 </div>
               </div>
 
