@@ -27,8 +27,11 @@ interface DashboardConfigState {
 
 export function DashboardServicesTab() {
   const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [selectedProviderId, setSelectedProviderId] = useState("");
+  const [providers, setProviders] = useState<Array<{ id: string; name: string; currency: string }>>([]);
   const [services, setServices] = useState<AdminDashboardService[]>([]);
   const [config, setConfig] = useState<DashboardConfigState>({
     enabledServiceIds: [],
@@ -38,14 +41,23 @@ export function DashboardServicesTab() {
     gbpToInrRate: 108,
   });
 
-  async function loadConfig() {
-    setLoading(true);
+  async function loadConfig(opts?: { searchQuery?: string; providerId?: string; keepConfig?: boolean }) {
+    const isFilterCall = Boolean(opts?.keepConfig);
+    if (isFilterCall) setSearching(true);
+    else setLoading(true);
     try {
-      const res = await fetch("/api/admin/dashboard-config");
+      const params = new URLSearchParams();
+      if (opts?.searchQuery?.trim()) params.set("search", opts.searchQuery.trim());
+      if (opts?.providerId) params.set("providerId", opts.providerId);
+      const qs = params.toString();
+      const res = await fetch(`/api/admin/dashboard-config${qs ? `?${qs}` : ""}`);
       const data = await res.json();
       if (data.success) {
-        setConfig(data.config);
+        if (!opts?.keepConfig) {
+          setConfig(data.config);
+        }
         setServices(data.services || []);
+        if (Array.isArray(data.providers)) setProviders(data.providers);
       } else {
         toast.error(data.error || "Failed to load dashboard config");
       }
@@ -53,12 +65,22 @@ export function DashboardServicesTab() {
       toast.error("Failed to load dashboard config");
     } finally {
       setLoading(false);
+      setSearching(false);
     }
   }
 
   useEffect(() => {
     loadConfig();
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(() => {
+      loadConfig({ searchQuery: search, providerId: selectedProviderId, keepConfig: true });
+    }, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, selectedProviderId]);
 
   function toggleService(id: string) {
     setConfig((prev) => {
@@ -137,7 +159,7 @@ export function DashboardServicesTab() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadConfig}
+            onClick={() => loadConfig({ searchQuery: search, providerId: selectedProviderId })}
             className="px-3 py-2 rounded-xl border border-[#E4E0D3] text-xs font-semibold text-[#5B625F] hover:text-[#111413] flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -228,16 +250,33 @@ export function DashboardServicesTab() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-[#5B625F] absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search services by name, platform, ID, or provider..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E0D3] bg-[#FAF9F5] text-sm text-[#111413] placeholder:text-[#5B625F]"
-        />
+      {/* Search & Provider Filter */}
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-[#5B625F] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by Service ID, name, or platform across all providers..."
+            className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-[#E4E0D3] bg-[#FAF9F5] text-sm text-[#111413] placeholder:text-[#5B625F]"
+          />
+          {searching && (
+            <Loader2 className="w-4 h-4 animate-spin text-[#5B625F] absolute right-3 top-1/2 -translate-y-1/2" />
+          )}
+        </div>
+        <select
+          value={selectedProviderId}
+          onChange={(e) => setSelectedProviderId(e.target.value)}
+          className="px-3.5 py-2.5 rounded-xl border border-[#E4E0D3] bg-[#FAF9F5] text-xs font-semibold text-[#111413] sm:w-52"
+        >
+          <option value="">All Providers ({providers.length})</option>
+          {providers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} ({p.currency})
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Services List */}

@@ -9,38 +9,95 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await getAuthSession();
   if (!session.authenticated || session.user?.role !== "ADMIN") {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
   }
 
-  const [config, services] = await Promise.all([
-    getDashboardConfig(),
+  const { searchParams } = new URL(request.url);
+  const search = searchParams.get("search")?.trim() || "";
+  const providerFilter = searchParams.get("providerId")?.trim() || "";
+
+  const config = await getDashboardConfig();
+
+  const where: any = { active: true };
+  if (providerFilter) {
+    where.OR = [{ userProviderId: providerFilter }, { providerId: providerFilter }];
+  }
+  if (search) {
+    where.AND = [
+      {
+        OR: [
+          { externalId: { contains: search, mode: "insensitive" } },
+          { providerServiceId: { contains: search, mode: "insensitive" } },
+          { name: { contains: search, mode: "insensitive" } },
+          { platform: { contains: search, mode: "insensitive" } },
+          { category: { contains: search, mode: "insensitive" } },
+        ],
+      },
+    ];
+  }
+
+  const [services, selectedServices, providers] = await Promise.all([
     prisma.service.findMany({
-      where: { active: true },
+      where,
       select: {
         id: true,
         externalId: true,
+        providerServiceId: true,
         name: true,
         platform: true,
         category: true,
         ratePer1000: true,
         minQuantity: true,
         maxQuantity: true,
+        userProviderId: true,
+        providerId: true,
         provider: { select: { name: true, currency: true } },
         userProvider: { select: { name: true, currency: true } },
       },
       orderBy: [{ platform: "asc" }, { name: "asc" }],
-      take: 500,
+      take: 200,
+    }),
+    config.enabledServiceIds.length > 0
+      ? prisma.service.findMany({
+          where: { id: { in: config.enabledServiceIds } },
+          select: {
+            id: true,
+            externalId: true,
+            providerServiceId: true,
+            name: true,
+            platform: true,
+            category: true,
+            ratePer1000: true,
+            minQuantity: true,
+            maxQuantity: true,
+            userProviderId: true,
+            providerId: true,
+            provider: { select: { name: true, currency: true } },
+            userProvider: { select: { name: true, currency: true } },
+          },
+        })
+      : Promise.resolve([]),
+    prisma.userProviderConnection.findMany({
+      where: { user: { role: "ADMIN" } },
+      select: { id: true, name: true, currency: true },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
-  const enrichedServices = services.map((s) => {
+  // Merge selected services at top (deduped) so admin always sees enabled items
+  const mergedMap = new Map<string, (typeof services)[number]>();
+  for (const s of selectedServices) mergedMap.set(s.id, s);
+  for (const s of services) mergedMap.set(s.id, s);
+  const merged = Array.from(mergedMap.values());
+
+  const enrichedServices = merged.map((s) => {
     const currency = s.userProvider?.currency || s.provider?.currency || "INR";
     return {
       id: s.id,
-      externalId: s.externalId,
+      externalId: s.providerServiceId || s.externalId,
       name: s.name,
       platform: s.platform,
       category: s.category,
@@ -56,6 +113,7 @@ export async function GET() {
     success: true,
     config,
     services: enrichedServices,
+    providers,
   });
 }
 
