@@ -1026,9 +1026,24 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
       status: "sent",
       providerOrderId: { not: null },
     },
-    include: {
-      provider: true,
-      service: { include: { userProvider: true, provider: true } },
+    select: {
+      id: true,
+      engagementOrderId: true,
+      runNumber: true,
+      engagementType: true,
+      quantity: true,
+      deliveredQuantity: true,
+      cost: true,
+      sentAt: true,
+      serviceId: true,
+      providerId: true,
+      providerOrderId: true,
+      service: {
+        select: {
+          userProviderId: true,
+          providerId: true,
+        },
+      },
     },
     orderBy: { sentAt: "asc" },
     take: 100,
@@ -1160,7 +1175,10 @@ async function executeEngagementTick(): Promise<EngagementTickResult> {
     where: {
       status: { in: ["PROCESSING", "DELAYED", "PENDING"] },
     },
-    include: {
+    select: {
+      id: true,
+      orderRef: true,
+      status: true,
       runs: { select: { status: true } },
     },
     take: 20,
