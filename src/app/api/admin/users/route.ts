@@ -164,6 +164,7 @@ export async function GET(request: Request) {
             createdAt: true,
           },
           orderBy: { createdAt: "desc" },
+          take: 20,
         },
         deposits: {
           select: {
@@ -176,10 +177,11 @@ export async function GET(request: Request) {
             createdAt: true,
           },
           orderBy: { createdAt: "desc" },
+          take: 20,
         },
       },
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: 5000,
     });
 
     const now = Date.now();
