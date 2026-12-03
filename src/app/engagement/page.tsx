@@ -1244,6 +1244,42 @@ export default function EngagementPage() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Custom Comments (1 per line) directly below Comments */}
+                    <div className="mt-3 p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-[#111413]">
+                            Custom Comments (1 per line)
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#111413] text-[#D4F04F] text-[10px] font-bold">
+                            1 line = 1 comment
+                          </span>
+                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                            customCommentsLines.length >= targetCommentsCount
+                              ? "bg-[#D4F04F] text-[#111413]"
+                              : "bg-white border border-[#E4E0D3] text-[#111413]"
+                          }`}
+                        >
+                          {customCommentsLines.length} / {targetCommentsCount} comment(s)
+                        </span>
+                      </div>
+
+                      <textarea
+                        rows={4}
+                        value={customCommentsText}
+                        onChange={handleCommentsChange}
+                        onKeyDown={handleCommentsKeyDown}
+                        placeholder={`Enter comments line by line:\nSuperb reel bro 🔥\nNice video keep it up ❤️\nLoved the editing 👏`}
+                        className="w-full p-3 rounded-xl bg-white border border-[#E4E0D3] focus:border-[#111413] text-xs text-[#111413] placeholder:text-[#5B625F]/50 focus:outline-none resize-y leading-relaxed"
+                      />
+
+                      <p className="text-[11px] text-[#5B625F]">
+                        Each line is 1 comment and scheduled organically across runs.
+                      </p>
+                    </div>
                   </MetricScheduleCard>
                 </div>
             </section>
@@ -1428,35 +1464,6 @@ export default function EngagementPage() {
                   )}
                 </div>
               </div>
-
-              {/* Custom Comments Editor */}
-              {addOnComments && targetCommentsCount > 0 && (
-                <div className="p-4 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="text-xs font-bold text-[#111413]">Custom Comments Script</span>
-                      <p className="text-[11px] text-[#5B625F]">Enter exactly 1 comment per line.</p>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums ${customCommentsLines.length >= targetCommentsCount
-                          ? "bg-[#D4F04F] text-[#111413]"
-                          : "bg-white border border-[#E4E0D3] text-[#C4552D]"
-                        }`}
-                    >
-                      {customCommentsLines.length} / {targetCommentsCount} lines
-                    </span>
-                  </div>
-
-                  <textarea
-                    rows={4}
-                    value={customCommentsText}
-                    onChange={handleCommentsChange}
-                    onKeyDown={handleCommentsKeyDown}
-                    placeholder={`Line 1: Love how clean this transition is!\nLine 2: Saved for later 🔥\nLine 3: Need part 2 ASAP!`}
-                    className="w-full p-3 rounded-xl bg-white border border-[#E4E0D3] focus:border-[#111413] text-xs text-[#111413] placeholder:text-[#5B625F]/50 focus:outline-none resize-y leading-relaxed"
-                  />
-                </div>
-              )}
             </section>
 
             {/* STEP 3: LIVE GROWTH CURVE PREVIEW */}
