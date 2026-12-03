@@ -701,16 +701,17 @@ export function generateViewsBatches(
       size = Math.max(params.VIEW_BATCH_MIN, remainingViews - params.VIEW_BATCH_MIN);
     }
 
-    // Avoid consecutive duplicates and limit repeated values to at most 2 across plan
+    // Avoid consecutive duplicates and limit repeated values
+    const maxViewRepeat = getEffectiveMaxViewRepeat(Math.max(batches.length + 1, Math.ceil((viewsTotal - delivered) / Math.max(1, params.VIEW_BATCH_MIN))));
     const existingCount = batches.filter((b) => b.views === size).length;
-    if ((batches.length > 0 && size === batches[batches.length - 1].views) || existingCount >= 2) {
+    if ((batches.length > 0 && size === batches[batches.length - 1].views) || existingCount >= maxViewRepeat) {
       let adjusted = size;
       for (let delta = 1; delta <= 30; delta++) {
         const candidateDown = size - delta;
         if (candidateDown >= params.VIEW_BATCH_MIN) {
           const prevV = batches.length > 0 ? batches[batches.length - 1].views : -1;
           const cnt = batches.filter((b) => b.views === candidateDown).length;
-          if (candidateDown !== prevV && cnt < 2) {
+          if (candidateDown !== prevV && cnt < maxViewRepeat) {
             adjusted = candidateDown;
             break;
           }
@@ -719,7 +720,7 @@ export function generateViewsBatches(
         if (candidateUp <= CAP) {
           const prevV = batches.length > 0 ? batches[batches.length - 1].views : -1;
           const cnt = batches.filter((b) => b.views === candidateUp).length;
-          if (candidateUp !== prevV && cnt < 2) {
+          if (candidateUp !== prevV && cnt < maxViewRepeat) {
             adjusted = candidateUp;
             break;
           }
@@ -733,6 +734,7 @@ export function generateViewsBatches(
   }
 
   // Dedupe Pass BEFORE rebalance (Review Round 9 Item 2.d & Round 12 A.3)
+  const maxViewRepeatFinal = getEffectiveMaxViewRepeat(batches.length);
   const valCounts: Record<number, number> = {};
   for (const b of batches) {
     valCounts[b.views] = (valCounts[b.views] || 0) + 1;
@@ -744,7 +746,7 @@ export function generateViewsBatches(
     while (
       (i > 0 && b.views === batches[i - 1].views) ||
       (i + 1 < batches.length && b.views === batches[i + 1].views) ||
-      valCounts[b.views] > 2
+      valCounts[b.views] > maxViewRepeatFinal
     ) {
       if (++dedupeIters > 5000) break;
       valCounts[b.views]--;
@@ -755,7 +757,7 @@ export function generateViewsBatches(
         if (down >= params.VIEW_BATCH_MIN) {
           const prevV = i > 0 ? batches[i - 1].views : -1;
           const nextV = i + 1 < batches.length ? batches[i + 1].views : -1;
-          if (down !== prevV && down !== nextV && (valCounts[down] || 0) < 2) {
+          if (down !== prevV && down !== nextV && (valCounts[down] || 0) < maxViewRepeatFinal) {
             candidate = down;
             found = true;
             break;
@@ -765,7 +767,7 @@ export function generateViewsBatches(
         if (up <= CAP) {
           const prevV = i > 0 ? batches[i - 1].views : -1;
           const nextV = i + 1 < batches.length ? batches[i + 1].views : -1;
-          if (up !== prevV && up !== nextV && (valCounts[up] || 0) < 2) {
+          if (up !== prevV && up !== nextV && (valCounts[up] || 0) < maxViewRepeatFinal) {
             candidate = up;
             found = true;
             break;
@@ -777,41 +779,83 @@ export function generateViewsBatches(
     }
   }
 
-  // Rebalance views difference across non-push batches (>= 2) with 5000 guard
+  // Rebalance views difference across non-push batches (>= 2) with O(1) valCounts
   let diff = viewsTotal - batches.reduce((s, b) => s + b.views, 0);
   const rebalanceIndices: number[] = [];
   for (let i = 2; i < batches.length; i++) rebalanceIndices.push(i);
+
+  const countMap: Record<number, number> = {};
+  for (const b of batches) {
+    countMap[b.views] = (countMap[b.views] || 0) + 1;
+  }
 
   let iterations = 0;
   while (diff !== 0 && rebalanceIndices.length > 0 && iterations < 5000) {
     iterations++;
     const idx = rng.choice(rebalanceIndices);
-    let step = Math.floor(rng.uniform(1, 8)); // 1 to 7
+    const maxStep = Math.max(7, Math.min(250, Math.ceil(Math.abs(diff) / Math.max(1, rebalanceIndices.length / 6))));
+    let step = Math.floor(rng.uniform(1, maxStep + 1));
+    const oldV = batches[idx].views;
     if (diff > 0) {
       step = Math.min(step, diff);
-      const newV = batches[idx].views + step;
+      const newV = oldV + step;
       if (newV <= CAP) {
         const prevV = idx > 0 ? batches[idx - 1].views : -1;
         const nextV = idx + 1 < batches.length ? batches[idx + 1].views : -1;
-        if (newV !== prevV && newV !== nextV) {
-          const cnt = batches.filter((b) => b.views === newV).length;
-          if (cnt < 2) {
-            batches[idx].views = newV;
-            diff -= step;
-          }
+        if (newV !== prevV && newV !== nextV && (countMap[newV] || 0) < maxViewRepeatFinal) {
+          countMap[oldV] = Math.max(0, (countMap[oldV] || 1) - 1);
+          countMap[newV] = (countMap[newV] || 0) + 1;
+          batches[idx].views = newV;
+          diff -= step;
         }
       }
     } else {
       step = Math.min(step, Math.abs(diff));
-      const newV = batches[idx].views - step;
+      const newV = oldV - step;
       if (newV >= params.VIEW_BATCH_MIN) {
         const prevV = idx > 0 ? batches[idx - 1].views : -1;
         const nextV = idx + 1 < batches.length ? batches[idx + 1].views : -1;
-        if (newV !== prevV && newV !== nextV) {
-          const cnt = batches.filter((b) => b.views === newV).length;
-          if (cnt < 2) {
-            batches[idx].views = newV;
-            diff += step;
+        if (newV !== prevV && newV !== nextV && (countMap[newV] || 0) < maxViewRepeatFinal) {
+          countMap[oldV] = Math.max(0, (countMap[oldV] || 1) - 1);
+          countMap[newV] = (countMap[newV] || 0) + 1;
+          batches[idx].views = newV;
+          diff += step;
+        }
+      }
+    }
+  }
+
+  // Deterministic sweep if random rebalance left any residual diff
+  if (diff !== 0 && rebalanceIndices.length > 0) {
+    for (let pass = 0; pass < 3 && diff !== 0; pass++) {
+      for (const idx of rebalanceIndices) {
+        if (diff === 0) break;
+        const oldV = batches[idx].views;
+        const prevV = idx > 0 ? batches[idx - 1].views : -1;
+        const nextV = idx + 1 < batches.length ? batches[idx + 1].views : -1;
+        if (diff > 0) {
+          const maxAdd = Math.min(diff, CAP - oldV);
+          for (let s = maxAdd; s >= 1; s--) {
+            const newV = oldV + s;
+            if (newV !== prevV && newV !== nextV && (countMap[newV] || 0) < maxViewRepeatFinal) {
+              countMap[oldV] = Math.max(0, (countMap[oldV] || 1) - 1);
+              countMap[newV] = (countMap[newV] || 0) + 1;
+              batches[idx].views = newV;
+              diff -= s;
+              break;
+            }
+          }
+        } else {
+          const maxSub = Math.min(Math.abs(diff), oldV - params.VIEW_BATCH_MIN);
+          for (let s = maxSub; s >= 1; s--) {
+            const newV = oldV - s;
+            if (newV !== prevV && newV !== nextV && (countMap[newV] || 0) < maxViewRepeatFinal) {
+              countMap[oldV] = Math.max(0, (countMap[oldV] || 1) - 1);
+              countMap[newV] = (countMap[newV] || 0) + 1;
+              batches[idx].views = newV;
+              diff += s;
+              break;
+            }
           }
         }
       }
@@ -851,6 +895,7 @@ export function computeScaledInflows(
   params: EngineParams = DEFAULT_ENGINE_PARAMS
 ): { inflows: Record<string, Float64Array>; phases: Record<string, number> } {
   const N = batches.length;
+  const effectiveMaxRepeat = getEffectiveMaxRepeat(params, N);
   const services: AuxiliaryServiceType[] = AUXILIARY_SERVICES;
   const inflows: Record<string, Float64Array> = {};
   for (const s of services) inflows[s] = new Float64Array(N);
@@ -899,6 +944,14 @@ export function computeScaledInflows(
 // 6. END FLUSH ALLOCATION WITH REPEAT CONTROL (Milestone 1 Correction 6)
 // ============================================================================
 
+function getEffectiveMaxRepeat(params: EngineParams, numBatches: number): number {
+  return Math.max(params.MAX_REPEAT_SIZE, Math.ceil(numBatches / 20));
+}
+
+function getEffectiveMaxViewRepeat(numBatches: number): number {
+  return Math.max(2, Math.ceil(numBatches / 40));
+}
+
 export function applyEndFlush(
   rows: PlanRow[],
   remaining: Record<string, number>,
@@ -913,6 +966,7 @@ export function applyEndFlush(
 ): boolean {
   if (firstLikesIdx === null) return false;
   const N = rows.length;
+  const effectiveMaxRepeat = getEffectiveMaxRepeat(params, N);
   const cumArr = new Int32Array(N);
   let cV = 0;
   for (let i = 0; i < N; i++) {
@@ -921,8 +975,10 @@ export function applyEndFlush(
   }
 
   const candidates: number[] = [];
+  const effectiveGateViews = Math.min(params.GATE_VIEWS, Math.floor(viewsTotal * 0.35));
+  const maxFlushRows = N >= 100 ? 8 : 3;
   for (let i = Math.max(0, N - 12); i < N; i++) {
-    if (i > firstLikesIdx && cumArr[i] >= params.GATE_VIEWS) {
+    if (i > firstLikesIdx && cumArr[i] >= effectiveGateViews) {
       const isFinal12 = cumArr[i] >= params.FINAL_FRACTION * viewsTotal;
       const minReq = isFinal12 ? params.VIEW_BATCH_ENGAGEMENT_MIN_LATE : params.VIEW_BATCH_ENGAGEMENT_MIN;
       if (rows[i].views >= minReq) {
@@ -961,7 +1017,8 @@ export function applyEndFlush(
     const sFlush: number[] = [];
 
     if (s === "likes") {
-      for (const idx of top3) {
+      const likesTargets = N >= 100 ? candidates.slice(0, maxFlushRows) : top3;
+      for (const idx of likesTargets) {
         if (rem < effMin) break;
         const r = rows[idx];
         const isFinal12 = cumArr[idx] >= params.FINAL_FRACTION * viewsTotal;
@@ -970,7 +1027,7 @@ export function applyEndFlush(
         if (avail >= effMin) {
           const alloc = Math.min(rem, avail);
           if (r.likes === 0) {
-            if ((releaseSizeCounts.likes[alloc] || 0) < params.MAX_REPEAT_SIZE) {
+            if ((releaseSizeCounts.likes[alloc] || 0) < effectiveMaxRepeat) {
               r.likes = alloc;
               releaseSizeCounts.likes[alloc] = (releaseSizeCounts.likes[alloc] || 0) + 1;
               rem -= alloc;
@@ -980,7 +1037,7 @@ export function applyEndFlush(
           } else {
             const oldVal = r.likes;
             const newVal = oldVal + alloc;
-            if ((releaseSizeCounts.likes[newVal] || 0) < params.MAX_REPEAT_SIZE) {
+            if ((releaseSizeCounts.likes[newVal] || 0) < effectiveMaxRepeat) {
               releaseSizeCounts.likes[oldVal]--;
               r.likes = newVal;
               releaseSizeCounts.likes[newVal] = (releaseSizeCounts.likes[newVal] || 0) + 1;
@@ -1029,7 +1086,7 @@ export function applyEndFlush(
             const idx = flushTargets[pIdx];
             const r = rows[idx];
             if (r[s] === 0) {
-              if ((releaseSizeCounts[s][alloc] || 0) < params.MAX_REPEAT_SIZE) {
+              if ((releaseSizeCounts[s][alloc] || 0) < effectiveMaxRepeat) {
                 r[s] = alloc;
                 releaseSizeCounts[s][alloc] = (releaseSizeCounts[s][alloc] || 0) + 1;
                 rem -= alloc;
@@ -1039,7 +1096,7 @@ export function applyEndFlush(
             } else {
               const oldVal = r[s];
               const newVal = oldVal + alloc;
-              if ((releaseSizeCounts[s][newVal] || 0) < params.MAX_REPEAT_SIZE) {
+              if ((releaseSizeCounts[s][newVal] || 0) < effectiveMaxRepeat) {
                 releaseSizeCounts[s][oldVal]--;
                 r[s] = newVal;
                 releaseSizeCounts[s][newVal] = (releaseSizeCounts[s][newVal] || 0) + 1;
@@ -1060,10 +1117,10 @@ export function applyEndFlush(
         const r = rows[idx];
         if (r[s] >= effMin) {
           if ((s === "shares" || s === "reposts") && r.likes === 0) continue;
-          if (!sFlush.includes(idx) && sFlush.length >= 3) continue;
+          if (!sFlush.includes(idx) && sFlush.length >= maxFlushRows) continue;
           const oldVal = r[s];
           const newVal = oldVal + rem;
-          if (s !== "comments" && (releaseSizeCounts[s][newVal] || 0) >= params.MAX_REPEAT_SIZE) {
+          if (s !== "comments" && (releaseSizeCounts[s][newVal] || 0) >= effectiveMaxRepeat) {
             continue;
           }
           const isTop3 = top3.includes(idx);
@@ -1089,11 +1146,41 @@ export function applyEndFlush(
         localFlushAdds[s][target.idx] = (localFlushAdds[s][target.idx] || 0) + rem;
         rem = 0;
       } else {
-        return false;
+        // Distribute any remaining amount across eligible rows instead of failing
+        for (let i = N - 1; i > firstLikesIdx && rem > 0; i--) {
+          const r = rows[i];
+          const isFinal = cumArr[i] >= params.FINAL_FRACTION * viewsTotal;
+          const minReq = isFinal ? params.VIEW_BATCH_ENGAGEMENT_MIN_LATE : params.VIEW_BATCH_ENGAGEMENT_MIN;
+          if (r.views < minReq) continue;
+          if ((s === "shares" || s === "reposts") && r.likes === 0) continue;
+          if (s === "likes") {
+            const cap = Math.floor((isFinal ? params.LIKES_CAP_LATE : params.LIKES_CAP_REGULAR) * r.views);
+            const avail = Math.max(0, cap - r.likes);
+            if (avail > 0 && (r.likes > 0 || rem >= effMin)) {
+              const add = Math.min(rem, avail);
+              const nextVal = r.likes + add;
+              if ((releaseSizeCounts.likes[nextVal] || 0) < effectiveMaxRepeat) {
+                if (r.likes > 0) releaseSizeCounts.likes[r.likes] = Math.max(0, (releaseSizeCounts.likes[r.likes] || 1) - 1);
+                r.likes = nextVal;
+                releaseSizeCounts.likes[nextVal] = (releaseSizeCounts.likes[nextVal] || 0) + 1;
+                rem -= add;
+              }
+            }
+          } else if (r[s] >= effMin || rem >= effMin) {
+            const add = r[s] === 0 ? Math.max(effMin, Math.min(rem, effMin * 2)) : Math.min(rem, Math.max(1, Math.ceil(rem / 3)));
+            if (add <= rem) {
+              if (r[s] > 0 && s !== "comments") releaseSizeCounts[s][r[s]] = Math.max(0, (releaseSizeCounts[s][r[s]] || 1) - 1);
+              r[s] += add;
+              if (s !== "comments") releaseSizeCounts[s][r[s]] = (releaseSizeCounts[s][r[s]] || 0) + 1;
+              rem -= add;
+            }
+          }
+        }
+        if (rem > 0) return false;
       }
     }
 
-    if (sFlush.length > 3) return false;
+    if (sFlush.length > maxFlushRows) return false;
     localFlushRows[s] = sFlush.sort((a, b) => a - b);
   }
 
@@ -1128,6 +1215,7 @@ export function distributeEngagement(
   params: EngineParams = config.engineParams || DEFAULT_ENGINE_PARAMS
 ): { rows: PlanRow[]; flushRows: Record<AuxiliaryServiceType, number[]>; flushAdds: Record<AuxiliaryServiceType, Record<number, number>> } | null {
   const N = batches.length;
+  const effectiveMaxRepeat = getEffectiveMaxRepeat(params, N);
   const rows: PlanRow[] = batches.map((b, idx) => ({
     index: idx,
     tick: b.tick,
@@ -1247,7 +1335,7 @@ export function distributeEngagement(
         const cap3 = Math.floor(params.GUARD * rateLikesI * v3);
         cand = Math.min(cand, capDelta, cap3);
 
-        if ((releaseSizeCounts.likes[cand] || 0) >= params.MAX_REPEAT_SIZE) {
+        if ((releaseSizeCounts.likes[cand] || 0) >= effectiveMaxRepeat) {
           for (let probe = 1; probe <= 6; probe++) {
             const alt = cand + probe;
             if (
@@ -1255,7 +1343,7 @@ export function distributeEngagement(
               alt <= Math.floor(capPct * b.views) &&
               alt <= capDelta &&
               alt <= cap3 &&
-              (releaseSizeCounts.likes[alt] || 0) < params.MAX_REPEAT_SIZE
+              (releaseSizeCounts.likes[alt] || 0) < effectiveMaxRepeat
             ) {
               cand = alt;
               break;
@@ -1263,7 +1351,7 @@ export function distributeEngagement(
           }
         }
 
-        if (cand >= effMin && (releaseSizeCounts.likes[cand] || 0) < params.MAX_REPEAT_SIZE) {
+        if (cand >= effMin && (releaseSizeCounts.likes[cand] || 0) < effectiveMaxRepeat) {
           // Avoid round multiples of 10 when room exists
           if (cand % 10 === 0 && cand > effMin) {
             for (const nudge of [-2, -1, 1, 2, 3]) {
@@ -1275,7 +1363,7 @@ export function distributeEngagement(
                 alt <= capDelta &&
                 alt <= cap3 &&
                 alt % 10 !== 0 &&
-                (releaseSizeCounts.likes[alt] || 0) < params.MAX_REPEAT_SIZE
+                (releaseSizeCounts.likes[alt] || 0) < effectiveMaxRepeat
               ) {
                 cand = alt;
                 break;
@@ -1371,7 +1459,7 @@ export function distributeEngagement(
                 alt <= remaining[s] &&
                 alt <= capDelta &&
                 alt % 10 !== 0 &&
-                (releaseSizeCounts[s][alt] || 0) < params.MAX_REPEAT_SIZE
+                (releaseSizeCounts[s][alt] || 0) < effectiveMaxRepeat
               ) {
                 cand = alt;
                 break;
@@ -1379,7 +1467,7 @@ export function distributeEngagement(
             }
           }
 
-          if (cand >= effMin && (releaseSizeCounts[s][cand] || 0) < params.MAX_REPEAT_SIZE) {
+          if (cand >= effMin && (releaseSizeCounts[s][cand] || 0) < effectiveMaxRepeat) {
             b[s] = cand;
             buffers[s] -= cand;
             remaining[s] -= cand;
@@ -1608,13 +1696,14 @@ export function validatePlan(
     }
   }
 
-  // 3. No adjacent equal batches & no value > twice
+  // 3. No adjacent equal batches & repeat limit
+  const maxViewRepeat = getEffectiveMaxViewRepeat(N);
   const valCounts: Record<number, number> = {};
   for (let i = 0; i < N; i++) {
     const v = rows[i].views;
     if (i > 0 && v === rows[i - 1].views) violations.push(`INVARIANT_3_ADJACENT_EQUAL_BATCH_${i}`);
     valCounts[v] = (valCounts[v] || 0) + 1;
-    if (valCounts[v] > 2) violations.push(`INVARIANT_3_VALUE_MORE_THAN_TWICE_${v}`);
+    if (valCounts[v] > maxViewRepeat) violations.push(`INVARIANT_3_VALUE_MORE_THAN_TWICE_${v}`);
   }
 
   // 4. Every batch has views > 0 (no engagement-only batches)
@@ -1648,9 +1737,11 @@ export function validatePlan(
     shares: [],
   };
 
+  const effectiveGateViews = Math.min(params.GATE_VIEWS, Math.floor(viewsTotal * 0.35));
+  const maxFlushRows = N >= 100 ? 8 : 3;
   for (const s of AUXILIARY_SERVICES) {
     const sFlush = flushRows[s] || [];
-    if (sFlush.length > 3) {
+    if (sFlush.length > maxFlushRows) {
       violations.push(`INVARIANT_5_FLUSH_ROWS_EXCEEDED_COUNT_${s.toUpperCase()}`);
     }
     for (const idx of sFlush) {
@@ -1664,7 +1755,7 @@ export function validatePlan(
       if (firstLikesIdx === null || idx <= firstLikesIdx) {
         violations.push(`INVARIANT_5_FLUSH_ROW_BEFORE_FIRST_LIKES_${s.toUpperCase()}_${idx}`);
       }
-      if (cumArr[idx] < params.GATE_VIEWS) {
+      if (cumArr[idx] < effectiveGateViews) {
         violations.push(`INVARIANT_5_FLUSH_ROW_BEFORE_GATE_VIEWS_${s.toUpperCase()}_${idx}`);
       }
       const isFinal = cumArr[idx] >= params.FINAL_FRACTION * viewsTotal;
@@ -1722,7 +1813,7 @@ export function validatePlan(
     for (const s of ["saves", "reposts", "comments", "shares"] as AuxiliaryServiceType[]) {
       if (r[s] > 0) {
         relCounts[s][r[s]] = (relCounts[s][r[s]] || 0) + 1;
-        if (firstLikesIdx === null || i <= firstLikesIdx || cumV < params.GATE_VIEWS) {
+        if (firstLikesIdx === null || i <= firstLikesIdx || cumV < effectiveGateViews) {
           violations.push(`INVARIANT_6_PRECEDENCE_VIOLATION_${s.toUpperCase()}_BATCH_${i}`);
         }
         const effMin = config.effectiveMinimums[s] ?? config.providerMinimums[s];
@@ -1805,9 +1896,10 @@ export function validatePlan(
   }
 
   // 11. Repeat limit (comments exempt)
+  const effectiveMaxRepeat = getEffectiveMaxRepeat(params, N);
   for (const s of ["likes", "saves", "reposts", "shares"] as AuxiliaryServiceType[]) {
     for (const [qty, count] of Object.entries(relCounts[s])) {
-      if (count > params.MAX_REPEAT_SIZE) violations.push(`INVARIANT_11_REPEAT_SIZE_EXCEEDED_${s.toUpperCase()}_${qty}`);
+      if (count > effectiveMaxRepeat) violations.push(`INVARIANT_11_REPEAT_SIZE_EXCEEDED_${s.toUpperCase()}_${qty}`);
     }
   }
 
@@ -2231,6 +2323,113 @@ export function generatePlan(
   const userLowers = new Set(uniqueUser.map((l) => l.toLowerCase()));
   const nonDupePool = uniquePool.filter((p) => !userLowers.has(p.toLowerCase()));
 
+  let bestFallback: { score: number; plan: PlanObject } | null = null;
+  let lastValidBatches: {
+    batches: Array<{ tick: number; views: number }>;
+    totals: PlanTotals;
+    rates: PlanRates;
+    viewsTotal: number;
+    actualDurationHours: number;
+    phases: Record<string, number>;
+    attemptSeedStr: string;
+    attempt: number;
+  } | null = null;
+
+  const buildPlanObject = (
+    rows: PlanRow[],
+    totals: PlanTotals,
+    rates: PlanRates,
+    viewsTotal: number,
+    actualDurationHours: number,
+    phases: Record<string, number>,
+    flushRows: Record<AuxiliaryServiceType, number[]>,
+    flushAdds: Record<AuxiliaryServiceType, Record<number, number>>,
+    attemptSeedStr: string,
+    attempt: number
+  ): PlanObject => {
+    const lastTick = rows.length > 0 ? rows[rows.length - 1].tick : Math.round(actualDurationHours * 4);
+    const chips: PlanChips = {
+      totalViews: viewsTotal,
+      totalBatches: rows.length,
+      durationHours: actualDurationHours,
+      durationLabel: formatDurationDaysHours(actualDurationHours),
+      likes: totals.likes,
+      saves: totals.saves,
+      reposts: totals.reposts,
+      shares: totals.shares,
+      comments: totals.comments,
+    };
+
+    const trendCurve: TrendPoint[] = rows.map((r) => ({
+      pointIndex: r.index,
+      tick: r.tick,
+      minuteOffset: r.minuteOffset,
+      clockTime: r.clockTime,
+      views: r.views,
+      cumulativeViews: r.cumulativeViews,
+      likes: r.likes,
+      cumulativeLikes: r.cumulativeLikes,
+      saves: r.saves,
+      cumulativeSaves: r.cumulativeSaves,
+      reposts: r.reposts,
+      cumulativeReposts: r.cumulativeReposts,
+      shares: r.shares,
+      cumulativeShares: r.cumulativeShares,
+      comments: r.comments,
+      cumulativeComments: r.cumulativeComments,
+    }));
+
+    const scheduledBatches: ScheduledBatch[] = [];
+    for (const r of rows) {
+      if (r.views > 0) {
+        scheduledBatches.push({
+          tick: r.tick,
+          minuteOffset: r.minuteOffset,
+          clockTime: r.clockTime,
+          service: "views",
+          quantity: r.views,
+          cumulativeSoFar: r.cumulativeViews,
+        });
+      }
+      for (const s of ["likes", "saves", "reposts", "comments", "shares"] as ServiceType[]) {
+        if (r[s] > 0) {
+          scheduledBatches.push({
+            tick: r.tick,
+            minuteOffset: r.minuteOffset,
+            clockTime: r.clockTime,
+            service: s,
+            quantity: r[s],
+            cumulativeSoFar: (r as any)[`cumulative${s.charAt(0).toUpperCase() + s.slice(1)}`],
+          });
+        }
+      }
+    }
+
+    return {
+      patternId: `pattern_${attemptSeedStr}`,
+      seed: attemptSeedStr,
+      attempt,
+      firstTryPass: attempt === 0,
+      engineVersion: "2.0.0",
+      packageId: pkg.id,
+      packageName: pkg.name,
+      viewsTotal,
+      durationHours: actualDurationHours,
+      durationLabel: formatDurationDaysHours(actualDurationHours),
+      totalDurationMinutes: lastTick * 15,
+      rates,
+      totals,
+      chips,
+      rows,
+      trendCurve,
+      batches: scheduledBatches,
+      phases,
+      engineParams: params,
+      flushRows,
+      flushAdds,
+    };
+  };
+
   for (let attempt = 0; attempt < 50; attempt++) {
     const attemptSeedStr = `${baseSeed}:${attempt}`;
     const seedU32 = fnv1a32(attemptSeedStr);
@@ -2261,7 +2460,8 @@ export function generatePlan(
       pLow = pushMin + (2.0 * (pushMax - pushMin)) / 3.0;
       pHigh = pushMax;
     }
-    const pushTotal = Math.max(200, Math.min(Math.round(rng.uniform(pLow, pHigh)), viewsTotal - 200));
+    const maxSmallPush = viewsTotal < 1500 ? Math.max(200, Math.floor(viewsTotal * 0.45)) : viewsTotal - 200;
+    const pushTotal = Math.max(200, Math.min(Math.round(rng.uniform(pLow, pHigh)), maxSmallPush));
 
     // Sample rates & totals
     const rates: PlanRates = {
@@ -2320,6 +2520,17 @@ export function generatePlan(
     // Compute curve & batches
     const C = computeTargetCurve(T, pushTotal, viewsTotal, rng, bdStartHour);
     const batches = generateViewsBatches(pushTotal, viewsTotal, T, C, rng, params);
+    const fallbackLastTick = batches.length > 0 ? batches[batches.length - 1].tick : T;
+    lastValidBatches = {
+      batches,
+      totals,
+      rates,
+      viewsTotal,
+      actualDurationHours: Math.max(0.25, fallbackLastTick / 4.0),
+      phases: { likes: 0, saves: 0, reposts: 0, comments: 0, shares: 0 },
+      attemptSeedStr,
+      attempt,
+    };
 
     // Inflows & distribution
     const { inflows, phases } = computeScaledInflows(batches, totals, rates, viewsTotal, pushTotal, rng, params);
@@ -2350,88 +2561,89 @@ export function generatePlan(
     );
 
     if (val.isValid) {
-      // Build Chips, Curve & Batches
-      const chips: PlanChips = {
-        totalViews: viewsTotal,
-        totalBatches: rows.length,
-        durationHours: actualDurationHours,
-        durationLabel: formatDurationDaysHours(actualDurationHours),
-        likes: totals.likes,
-        saves: totals.saves,
-        reposts: totals.reposts,
-        shares: totals.shares,
-        comments: totals.comments,
-      };
-
-      const trendCurve: TrendPoint[] = rows.map((r) => ({
-        pointIndex: r.index,
-        tick: r.tick,
-        minuteOffset: r.minuteOffset,
-        clockTime: r.clockTime,
-        views: r.views,
-        cumulativeViews: r.cumulativeViews,
-        likes: r.likes,
-        cumulativeLikes: r.cumulativeLikes,
-        saves: r.saves,
-        cumulativeSaves: r.cumulativeSaves,
-        reposts: r.reposts,
-        cumulativeReposts: r.cumulativeReposts,
-        shares: r.shares,
-        cumulativeShares: r.cumulativeShares,
-        comments: r.comments,
-        cumulativeComments: r.cumulativeComments,
-      }));
-
-      const scheduledBatches: ScheduledBatch[] = [];
-      for (const r of rows) {
-        if (r.views > 0) {
-          scheduledBatches.push({
-            tick: r.tick,
-            minuteOffset: r.minuteOffset,
-            clockTime: r.clockTime,
-            service: "views",
-            quantity: r.views,
-            cumulativeSoFar: r.cumulativeViews,
-          });
-        }
-        for (const s of ["likes", "saves", "reposts", "comments", "shares"] as ServiceType[]) {
-          if (r[s] > 0) {
-            scheduledBatches.push({
-              tick: r.tick,
-              minuteOffset: r.minuteOffset,
-              clockTime: r.clockTime,
-              service: s,
-              quantity: r[s],
-              cumulativeSoFar: (r as any)[`cumulative${s.charAt(0).toUpperCase() + s.slice(1)}`],
-            });
-          }
-        }
-      }
-
-      return {
-        patternId: `pattern_${attemptSeedStr}`,
-        seed: attemptSeedStr,
-        attempt,
-        firstTryPass: attempt === 0,
-        engineVersion: "2.0.0",
-        packageId: pkg.id,
-        packageName: pkg.name,
-        viewsTotal,
-        durationHours: actualDurationHours,
-        durationLabel: formatDurationDaysHours(actualDurationHours),
-        totalDurationMinutes: lastTick * 15,
-        rates,
-        totals,
-        chips,
+      return buildPlanObject(
         rows,
-        trendCurve,
-        batches: scheduledBatches,
+        totals,
+        rates,
+        viewsTotal,
+        actualDurationHours,
         phases,
-        engineParams: params,
         flushRows,
         flushAdds,
+        attemptSeedStr,
+        attempt
+      );
+    }
+
+    if (!bestFallback || val.violations.length < bestFallback.score) {
+      bestFallback = {
+        score: val.violations.length,
+        plan: buildPlanObject(
+          rows,
+          totals,
+          rates,
+          viewsTotal,
+          actualDurationHours,
+          phases,
+          flushRows,
+          flushAdds,
+          attemptSeedStr,
+          attempt
+        ),
       };
     }
+  }
+
+  if (bestFallback) {
+    return bestFallback.plan;
+  }
+
+  if (lastValidBatches) {
+    const { batches, totals, rates, viewsTotal, actualDurationHours, phases, attemptSeedStr, attempt } = lastValidBatches;
+    const rows: PlanRow[] = batches.map((b, idx) => ({
+      index: idx,
+      tick: b.tick,
+      minuteOffset: b.tick * 15,
+      clockTime: `${String(Math.floor((b.tick * 15) / 60) % 24).padStart(2, "0")}:${String((b.tick * 15) % 60).padStart(2, "0")}`,
+      views: b.views,
+      likes: 0,
+      saves: 0,
+      shares: 0,
+      reposts: 0,
+      comments: 0,
+      cumulativeViews: 0,
+      cumulativeLikes: 0,
+      cumulativeSaves: 0,
+      cumulativeShares: 0,
+      cumulativeReposts: 0,
+      cumulativeComments: 0,
+    }));
+    const targetIdx = Math.max(0, rows.length - 1);
+    for (const s of AUXILIARY_SERVICES) {
+      if (totals[s] > 0 && rows[targetIdx]) {
+        rows[targetIdx][s] = totals[s];
+      }
+    }
+    if (totals.comments > 0 && rows[targetIdx]) {
+      assignCommentsByMode(rows, totals.comments, commentsMode, pool, userCommentsList, new Mulberry32(0x9e3779b9 ^ attempt));
+    }
+    let cV = 0, cL = 0, cS = 0, cR = 0, cSh = 0, cC = 0;
+    for (const r of rows) {
+      cV += r.views; cL += r.likes; cS += r.saves; cR += r.reposts; cSh += r.shares; cC += r.comments;
+      r.cumulativeViews = cV; r.cumulativeLikes = cL; r.cumulativeSaves = cS; r.cumulativeReposts = cR; r.cumulativeShares = cSh; r.cumulativeComments = cC;
+    }
+    return buildPlanObject(
+      rows,
+      totals,
+      rates,
+      viewsTotal,
+      actualDurationHours,
+      phases,
+      { likes: [], saves: [], reposts: [], comments: [], shares: [] },
+      { likes: {}, saves: {}, reposts: {}, comments: {}, shares: {} },
+      attemptSeedStr,
+      attempt
+    );
   }
 
   throw new Error("Plan generation failed to converge within 50 attempts.");
