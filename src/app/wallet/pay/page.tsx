@@ -251,8 +251,12 @@ export default function DedicatedPaymentPage() {
         {step !== "success" && (
           <div className="px-6 sm:px-8 py-5 border-b border-[#E4E0D3] bg-[#FAF9F5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#111413] text-[#D4F04F] flex items-center justify-center shrink-0">
-                <Wallet className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-[#111413] flex items-center justify-center shrink-0">
+                <img
+                  src="/payment-logos/binance-logo.svg"
+                  alt="Binance Pay"
+                  className="w-5 h-5"
+                />
               </div>
               <div>
                 <h1 className="text-base sm:text-lg font-bold text-[#111413]">

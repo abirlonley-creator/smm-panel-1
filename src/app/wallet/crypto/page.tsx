@@ -30,6 +30,39 @@ interface NetworkOption {
   enabled: boolean;
 }
 
+const COIN_LOGOS: Record<"USDT" | "USDC", string> = {
+  USDT: "/payment-logos/tether.svg",
+  USDC: "/payment-logos/usdw.svg",
+};
+
+const NETWORK_LOGOS: Record<string, string> = {
+  TRC20: "/payment-logos/tron.svg",
+  TRX: "/payment-logos/tron.svg",
+  BEP20: "/payment-logos/binance-coin-bnb-.svg",
+  BSC: "/payment-logos/binance-coin-bnb-.svg",
+  SOL: "/payment-logos/solana.svg",
+  SOLANA: "/payment-logos/solana.svg",
+  POLYGON: "/payment-logos/polygon-2.svg",
+  MATIC: "/payment-logos/polygon-2.svg",
+  POL: "/payment-logos/polygon-2.svg",
+  ARBITRUM: "/payment-logos/arbitrum-one.svg",
+  ARB: "/payment-logos/arbitrum-one.svg",
+};
+
+function NetworkLogo({ networkKey, alt }: { networkKey: string; alt: string }) {
+  const src = NETWORK_LOGOS[networkKey.toUpperCase()];
+  if (src) {
+    return <img src={src} alt={alt} className="w-5 h-5 object-contain" />;
+  }
+  // Fallback Ethereum diamond for ERC20 / ETH
+  return (
+    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" aria-label={alt}>
+      <path d="M12 2L5.5 12.2L12 16L18.5 12.2L12 2Z" fill="#627EEA" />
+      <path d="M12 17.3L5.5 13.5L12 22L18.5 13.5L12 17.3Z" fill="#8C9EFF" />
+    </svg>
+  );
+}
+
 interface CryptoInvoiceView {
   id: string;
   coin: "USDT" | "USDC";
@@ -402,14 +435,23 @@ export default function CryptoCheckoutPage() {
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-lg text-[11px] font-black ${
-                          coin === c ? "bg-[#D4F04F] text-[#111413]" : "bg-[#111413] text-white"
-                        }`}
-                      >
-                        {c}
-                      </span>
-                      <span className="text-sm font-bold">{c === "USDT" ? "Tether USD" : "USD Coin"}</span>
+                      <img
+                        src={COIN_LOGOS[c]}
+                        alt={c}
+                        className="w-7 h-7 rounded-full bg-white p-0.5 shrink-0"
+                      />
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-bold">{c}</span>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              coin === c ? "text-white/70" : "text-[#5B625F]"
+                            }`}
+                          >
+                            {c === "USDT" ? "Tether USD" : "USD Coin"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                     {coin === c && <Check className="w-4 h-4 text-[#D4F04F]" />}
                   </button>
@@ -439,17 +481,22 @@ export default function CryptoCheckoutPage() {
                             : "bg-white border-[#E4E0D3] hover:border-[#111413]/40 cursor-pointer"
                       }`}
                     >
-                      <div>
-                        <div className="text-xs font-bold text-[#111413] flex items-center gap-1.5">
-                          <span>{n.displayName}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-[#111413]/5 text-[10px] font-mono">
-                            {n.networkCode}
-                          </span>
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] flex items-center justify-center shrink-0">
+                          <NetworkLogo networkKey={n.networkKey} alt={n.displayName} />
                         </div>
-                        <div className="text-[11px] text-[#5B625F] mt-0.5">
-                          {n.enabled
-                            ? `$${n.minUsd}–$${n.maxUsd} • ${n.confirmationsNote}`
-                            : "Unavailable"}
+                        <div>
+                          <div className="text-xs font-bold text-[#111413] flex items-center gap-1.5">
+                            <span>{n.displayName}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#111413]/5 text-[10px] font-mono">
+                              {n.networkCode}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#5B625F] mt-0.5">
+                            {n.enabled
+                              ? `$${n.minUsd}–$${n.maxUsd} • ${n.confirmationsNote}`
+                              : "Unavailable"}
+                          </div>
                         </div>
                       </div>
                       {selected && n.enabled && <Check className="w-4 h-4 text-[#111413] shrink-0" />}
@@ -522,8 +569,15 @@ export default function CryptoCheckoutPage() {
             {/* Circular Countdown + Exact Amount */}
             <div className="p-5 rounded-2xl bg-[#111413] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="text-[11px] uppercase tracking-wider text-white/60 font-semibold">
-                  Send Exact Amount ({invoice.coin} • {invoice.networkDisplayName})
+                <div className="text-[11px] uppercase tracking-wider text-white/60 font-semibold flex items-center gap-2">
+                  <img
+                    src={COIN_LOGOS[invoice.coin]}
+                    alt={invoice.coin}
+                    className="w-4 h-4 rounded-full bg-white"
+                  />
+                  <span>
+                    Send Exact Amount ({invoice.coin} • {invoice.networkDisplayName})
+                  </span>
                 </div>
                 <div className="mt-1 flex items-center gap-2.5">
                   <span className="text-2xl sm:text-3xl font-black font-mono text-[#D4F04F] tabular-nums">
