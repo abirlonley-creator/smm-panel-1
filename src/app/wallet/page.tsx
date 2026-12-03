@@ -70,6 +70,7 @@ export default function WalletPage() {
   // Wallet & Deposit Data
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [deposits, setDeposits] = useState<PaymentDepositRecord[]>([]);
+  const [cryptoInvoices, setCryptoInvoices] = useState<any[]>([]);
   const [providerBalances, setProviderBalances] = useState<ProviderBalanceCard[]>([]);
   const [exchangeRate, setExchangeRate] = useState<number>(90.0);
 
@@ -104,7 +105,10 @@ export default function WalletPage() {
         setIsAdmin(authData.role === "ADMIN");
       }
 
-      const depositRes = await fetch("/api/wallet/deposit", { cache: "no-store" });
+      const [depositRes, cryptoRes] = await Promise.all([
+        fetch("/api/wallet/deposit", { cache: "no-store" }),
+        fetch("/api/crypto/invoices", { cache: "no-store" }).catch(() => null),
+      ]);
       const depositData = await depositRes.json();
       if (depositData.success) {
         if (Array.isArray(depositData.deposits)) {
@@ -112,6 +116,12 @@ export default function WalletPage() {
         }
         if (depositData.config?.exchangeRate) {
           setExchangeRate(depositData.config.exchangeRate);
+        }
+      }
+      if (cryptoRes && cryptoRes.ok) {
+        const cryptoData = await cryptoRes.json();
+        if (cryptoData.success && Array.isArray(cryptoData.invoices)) {
+          setCryptoInvoices(cryptoData.invoices);
         }
       }
 
@@ -465,17 +475,27 @@ export default function WalletPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                id="addfunds-pay-btn"
-                onClick={handleProceedToCheckout}
-                className="w-full py-3.5 px-5 rounded-2xl bg-[#D4F04F] hover:bg-[#C5E23A] active:scale-[0.98] text-[#111413] text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
-              >
-                <span>
-                  Proceed to Payment {inrVal > 0 ? `(₹${inrVal.toFixed(0)} · ${usdAmountStr || "0.00"} USDT)` : ""}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  id="addfunds-pay-btn"
+                  onClick={handleProceedToCheckout}
+                  className="w-full py-3.5 px-4 rounded-2xl bg-[#D4F04F] hover:bg-[#C5E23A] active:scale-[0.98] text-[#111413] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
+                >
+                  <span>
+                    Binance Pay {inrVal > 0 ? `(₹${inrVal.toFixed(0)})` : ""}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <Link
+                  href="/wallet/crypto"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-[#111413] hover:bg-[#232826] active:scale-[0.98] text-[#D4F04F] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
+                >
+                  <span>Crypto (USDT / USDC)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -503,7 +523,32 @@ export default function WalletPage() {
               </button>
             </div>
 
-            {deposits.length === 0 ? (
+            {cryptoInvoices.some((c) => ["awaiting_payment", "confirming"].includes(c.status)) && (
+              <div className="p-4 sm:px-6 bg-amber-50/70 border-b border-[#E4E0D3] space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                  Pending Crypto Deposits
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {cryptoInvoices
+                    .filter((c) => ["awaiting_payment", "confirming"].includes(c.status))
+                    .map((c) => (
+                      <Link
+                        key={c.id}
+                        href={`/wallet/crypto?invoiceId=${c.id}`}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-amber-300 text-xs font-semibold text-[#111413] hover:bg-amber-50 inline-flex items-center gap-2"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-amber-600" />
+                        <span>
+                          {c.payAmount} {c.coin} ({c.network}) — {c.status.replace("_", " ")}
+                        </span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {deposits.length === 0 && cryptoInvoices.length === 0 ? (
               <div className="p-12 text-center space-y-2 text-[#5B625F]">
                 <Wallet className="w-8 h-8 text-[#5B625F]/40 mx-auto" />
                 <p className="text-xs font-semibold text-[#111413]">No deposits yet</p>
@@ -523,6 +568,49 @@ export default function WalletPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E0D3]/60 font-medium">
+                    {cryptoInvoices.map((inv) => (
+                      <tr key={`crypto-${inv.id}`} className="hover:bg-[#FAF9F5] transition-colors">
+                        <td className="py-3.5 px-5 font-mono text-[11px] font-bold text-[#111413]">
+                          CRYPTO-{inv.id.slice(0, 8).toUpperCase()}
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#111413]/5 text-[10px]">
+                            {inv.coin} {inv.network}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 text-[#5B625F] text-[11px] whitespace-nowrap">
+                          {new Date(inv.createdAt).toLocaleString("sv-SE", {
+                            year: "numeric",
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </td>
+                        <td className="py-3.5 px-5 font-bold text-[#111413] whitespace-nowrap font-mono">
+                          ₹{Number(inv.creditInr).toFixed(2)}
+                          <span className="text-[10px] text-[#5B625F] font-normal ml-1.5">
+                            ({inv.payAmount} {inv.coin})
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 text-right">
+                          {inv.status === "paid" ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                              <CheckCircle2 className="w-3 h-3" /> Credited
+                            </span>
+                          ) : ["awaiting_payment", "confirming"].includes(inv.status) ? (
+                            <Link
+                              href={`/wallet/crypto?invoiceId=${inv.id}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold hover:bg-amber-100"
+                            >
+                              <Clock className="w-3 h-3" /> {inv.status === "confirming" ? "Confirming" : "Pay / Verify"}
+                            </Link>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-[#5B625F] border border-[#E4E0D3] text-[10px] font-bold uppercase">
+                              {inv.status}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                     {deposits.map((dep) => {
                       const isVerified = dep.status === "VERIFIED";
                       const isPending = dep.status === "PENDING" || dep.status === "PENDING_REVIEW";

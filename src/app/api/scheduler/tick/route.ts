@@ -4,6 +4,7 @@ import { runMonitoringTick } from "@/lib/monitoring/engine";
 import { runScheduledJobsTick } from "@/lib/scheduler/job-runner";
 import { runEngagementTick } from "@/lib/engagement/worker";
 import { runDripFeedTick } from "@/lib/orders/drip-feed-worker";
+import { runCryptoDepositWorkerTick } from "@/lib/payments/crypto-worker";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -18,12 +19,13 @@ export const maxDuration = 60;
  * 5. Drip Feed random range runs (staggered batches and auto-refunds)
  */
 async function executeTickCycle() {
-  const [monitoringRes, deliveryRes, jobsRes, engagementRes, dripFeedRes] = await Promise.allSettled([
+  const [monitoringRes, deliveryRes, jobsRes, engagementRes, dripFeedRes, cryptoRes] = await Promise.allSettled([
     runMonitoringTick(),
     runSchedulerTick(),
     runScheduledJobsTick(),
     runEngagementTick(),
     runDripFeedTick(),
+    runCryptoDepositWorkerTick(),
   ]);
 
   const monitoringResult = monitoringRes.status === "fulfilled" ? monitoringRes.value : { error: monitoringRes.reason?.message || "Monitoring tick error" };
@@ -31,6 +33,7 @@ async function executeTickCycle() {
   const scheduledJobsResult = jobsRes.status === "fulfilled" ? jobsRes.value : { error: jobsRes.reason?.message || "Scheduled jobs error" };
   const engagementResult = engagementRes.status === "fulfilled" ? engagementRes.value : { error: engagementRes.reason?.message || "Engagement tick error" };
   const dripFeedResult = dripFeedRes.status === "fulfilled" ? dripFeedRes.value : { error: dripFeedRes.reason?.message || "Drip feed error" };
+  const cryptoDepositsResult = cryptoRes.status === "fulfilled" ? cryptoRes.value : { error: cryptoRes.reason?.message || "Crypto worker error" };
 
   if (monitoringRes.status === "rejected") console.warn("[SCHEDULER-TICK] Monitoring tick error:", monitoringRes.reason);
   if (deliveryRes.status === "rejected") console.warn("[SCHEDULER-TICK] Delivery tick error:", deliveryRes.reason);
@@ -46,6 +49,7 @@ async function executeTickCycle() {
     scheduledJobs: scheduledJobsResult,
     engagementRuns: engagementResult,
     dripFeedRuns: dripFeedResult,
+    cryptoDeposits: cryptoDepositsResult,
   };
 }
 

@@ -56,6 +56,7 @@ import { OrderMonitorTab } from "@/components/admin/OrderMonitorTab";
 import { DashboardServicesTab } from "@/components/admin/DashboardServicesTab";
 import { AlertsHealthTab } from "@/components/admin/AlertsHealthTab";
 import { BinanceDepositsTab } from "@/components/admin/BinanceDepositsTab";
+import { CryptoInvoicesTab } from "@/components/admin/CryptoInvoicesTab";
 import { RevenueProfitTab } from "@/components/admin/RevenueProfitTab";
 import { UsersLiveActivityTab } from "@/components/admin/UsersLiveActivityTab";
 import { SiteAnnouncementTab } from "@/components/admin/SiteAnnouncementTab";
@@ -1537,6 +1538,9 @@ export default function AdminPage() {
                 </div>
               </div>
               <BinanceDepositsTab />
+              <div className="mt-6">
+                <CryptoInvoicesTab />
+              </div>
             </div>
           )}
         </div>
