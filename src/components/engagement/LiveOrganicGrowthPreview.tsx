@@ -109,25 +109,72 @@ export function LiveOrganicGrowthPreview({
     [maxEngagement, baselineY, plotHeight]
   );
 
+  // Monotone-safe smooth cubic Bezier path builder (prevents overshoot on flat segments)
+  const buildSmoothPath = useCallback(
+    (pts: Array<{ x: number; y: number }>) => {
+      if (pts.length === 0) return "";
+      if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const dx = p2.x - p1.x;
+        if (dx <= 0.01) {
+          d += ` L ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+          continue;
+        }
+        // Tangent slopes
+        let m1 = p2.x - p0.x > 0 ? (p2.y - p0.y) / (p2.x - p0.x) : 0;
+        let m2 = p3.x - p1.x > 0 ? (p3.y - p1.y) / (p3.x - p1.x) : 0;
+        const sec = (p2.y - p1.y) / dx;
+        if (Math.abs(sec) < 1e-6) {
+          m1 = 0;
+          m2 = 0;
+        } else {
+          if (m1 * sec <= 0) m1 = 0;
+          if (m2 * sec <= 0) m2 = 0;
+          const a = m1 / sec;
+          const b = m2 / sec;
+          const s = a * a + b * b;
+          if (s > 9) {
+            const t = 3 / Math.sqrt(s);
+            m1 = t * a * sec;
+            m2 = t * b * sec;
+          }
+        }
+        const h = dx / 3;
+        const cp1x = p1.x + h;
+        const cp1y = Math.min(baselineY, p1.y + m1 * h);
+        const cp2x = p2.x - h;
+        const cp2y = Math.min(baselineY, p2.y - m2 * h);
+        d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+      }
+      return d;
+    },
+    [baselineY]
+  );
+
   // 1. Continuous faint background trend curve C(t)
   const trendCurvePath = useMemo(() => {
     if (!plan.trendCurve || plan.trendCurve.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const pt of plan.trendCurve) {
-      d += ` L ${getX(pt.minuteOffset).toFixed(1)} ${getYViews(pt.cumulativeViews).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.trendCurve, getX, getYViews, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.trendCurve.map((pt) => ({ x: getX(pt.minuteOffset), y: getYViews(pt.cumulativeViews) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.trendCurve, getX, getYViews, padLeft, baselineY, buildSmoothPath]);
 
-  // 2. Monotonic Cumulative Views Line directly through each row's batch point
+  // 2. Smooth Monotonic Cumulative Views Curve through each row's batch point
   const viewsLinePath = useMemo(() => {
     if (!plan.rows || plan.rows.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const r of plan.rows) {
-      d += ` L ${getX(r.minuteOffset).toFixed(1)} ${getYViews(r.cumulativeViews).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.rows, getX, getYViews, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.rows.map((r) => ({ x: getX(r.minuteOffset), y: getYViews(r.cumulativeViews) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.rows, getX, getYViews, padLeft, baselineY, buildSmoothPath]);
 
   // Area under views curve
   const viewsAreaPath = useMemo(() => {
@@ -137,51 +184,51 @@ export function LiveOrganicGrowthPreview({
     return `${viewsLinePath} L ${lastX.toFixed(1)} ${baselineY.toFixed(1)} L ${padLeft.toFixed(1)} ${baselineY.toFixed(1)} Z`;
   }, [viewsLinePath, plan.rows, getX, baselineY, padLeft]);
 
-  // 3. Engagement Cumulative Lines (plotted against Right Y-axis)
+  // 3. Engagement Cumulative Curves (plotted against Right Y-axis)
   const likesPath = useMemo(() => {
     if (plan.totals.likes === 0 || !plan.rows || plan.rows.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const r of plan.rows) {
-      d += ` L ${getX(r.minuteOffset).toFixed(1)} ${getYEng(r.cumulativeLikes).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.rows, plan.totals.likes, getX, getYEng, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.rows.map((r) => ({ x: getX(r.minuteOffset), y: getYEng(r.cumulativeLikes) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.rows, plan.totals.likes, getX, getYEng, padLeft, baselineY, buildSmoothPath]);
 
   const savesPath = useMemo(() => {
     if (plan.totals.saves === 0 || !plan.rows || plan.rows.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const r of plan.rows) {
-      d += ` L ${getX(r.minuteOffset).toFixed(1)} ${getYEng(r.cumulativeSaves).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.rows, plan.totals.saves, getX, getYEng, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.rows.map((r) => ({ x: getX(r.minuteOffset), y: getYEng(r.cumulativeSaves) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.rows, plan.totals.saves, getX, getYEng, padLeft, baselineY, buildSmoothPath]);
 
   const repostsPath = useMemo(() => {
     if (plan.totals.reposts === 0 || !plan.rows || plan.rows.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const r of plan.rows) {
-      d += ` L ${getX(r.minuteOffset).toFixed(1)} ${getYEng(r.cumulativeReposts).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.rows, plan.totals.reposts, getX, getYEng, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.rows.map((r) => ({ x: getX(r.minuteOffset), y: getYEng(r.cumulativeReposts) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.rows, plan.totals.reposts, getX, getYEng, padLeft, baselineY, buildSmoothPath]);
 
   const sharesPath = useMemo(() => {
     if (plan.totals.shares === 0 || !plan.rows || plan.rows.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const r of plan.rows) {
-      d += ` L ${getX(r.minuteOffset).toFixed(1)} ${getYEng(r.cumulativeShares).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.rows, plan.totals.shares, getX, getYEng, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.rows.map((r) => ({ x: getX(r.minuteOffset), y: getYEng(r.cumulativeShares) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.rows, plan.totals.shares, getX, getYEng, padLeft, baselineY, buildSmoothPath]);
 
   const commentsPath = useMemo(() => {
     if (plan.totals.comments === 0 || !plan.rows || plan.rows.length === 0) return "";
-    let d = `M ${padLeft.toFixed(1)} ${baselineY.toFixed(1)}`;
-    for (const r of plan.rows) {
-      d += ` L ${getX(r.minuteOffset).toFixed(1)} ${getYEng(r.cumulativeComments).toFixed(1)}`;
-    }
-    return d;
-  }, [plan.rows, plan.totals.comments, getX, getYEng, padLeft, baselineY]);
+    const pts = [
+      { x: padLeft, y: baselineY },
+      ...plan.rows.map((r) => ({ x: getX(r.minuteOffset), y: getYEng(r.cumulativeComments) })),
+    ];
+    return buildSmoothPath(pts);
+  }, [plan.rows, plan.totals.comments, getX, getYEng, padLeft, baselineY, buildSmoothPath]);
 
   // Left Y-Axis Ticks (Views)
   const leftYTicks = useMemo(() => {
