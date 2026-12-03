@@ -112,7 +112,12 @@ export default function CryptoCheckoutPage() {
       }
 
       if (typeof window !== "undefined") {
-        const invId = new URLSearchParams(window.location.search).get("invoiceId");
+        const qs = new URLSearchParams(window.location.search);
+        const amtParam = qs.get("amountUsd");
+        if (amtParam && Number(amtParam) > 0) {
+          setAmountUsdStr(amtParam);
+        }
+        const invId = qs.get("invoiceId");
         if (invId) {
           const r = await fetch(`/api/crypto/invoices/${encodeURIComponent(invId)}`, {
             cache: "no-store",

@@ -79,8 +79,9 @@ export default function WalletPage() {
   const [refreshing, setRefreshing] = useState(false);
 
   // Currency Converter Form States
-  const [inrAmountStr, setInrAmountStr] = useState<string>("250");
-  const [usdAmountStr, setUsdAmountStr] = useState<string>("2.78");
+  const [selectedMethod, setSelectedMethod] = useState<"CRYPTO" | "BINANCE_PAY">("CRYPTO");
+  const [inrAmountStr, setInrAmountStr] = useState<string>("450");
+  const [usdAmountStr, setUsdAmountStr] = useState<string>("5.00");
   const [selectedInvoice, setSelectedInvoice] = useState<PaymentDepositRecord | null>(null);
 
   // Admin Provider Management Modals & States
@@ -383,35 +384,112 @@ export default function WalletPage() {
                 </p>
               </div>
 
-              <div className="pt-6 space-y-2 text-[11px] text-[#9AA39F] border-t border-[#222826] mt-6">
-                <div className="flex items-center justify-between">
-                  <span>Payment Method</span>
-                  <span className="text-white font-semibold">Binance Pay (USDT)</span>
+              <div className="pt-6 space-y-2.5 text-[11px] text-[#9AA39F] border-t border-[#222826] mt-6">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#D4F04F] mb-2">
+                  How it works
                 </div>
-                <div className="flex items-center justify-between">
-                  <span>Conversion Rate</span>
-                  <span className="text-[#D4F04F] font-mono font-semibold">
-                    1 USDT = ₹{exchangeRate.toFixed(2)}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-white/10 text-white text-[10px] font-bold flex items-center justify-center shrink-0">1</span>
+                  <span className="text-white/90 font-medium">Choose your payment method</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-white/10 text-white text-[10px] font-bold flex items-center justify-center shrink-0">2</span>
+                  <span className="text-white/90 font-medium">Enter the amount</span>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="w-5 h-5 rounded-full bg-[#D4F04F] text-[#111413] text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                  <div>
+                    <div className="text-white font-semibold">Pay</div>
+                    <div className="text-[#9AA39F]">Your balance is credited automatically.</div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Right Clean Recharge Selector -> Navigates to Dedicated /wallet/pay */}
+            {/* Right Clean Method Selector + Amount -> Navigates to Crypto or Binance Pay */}
             <div className="md:col-span-7 bg-white rounded-3xl border border-[#E4E0D3] p-6 space-y-5 flex flex-col justify-between">
               <div className="space-y-4">
                 <div>
-                  <h2 className="text-base font-bold text-[#111413]">
-                    Quick Top-Up
-                  </h2>
-                  <p className="text-xs text-[#5B625F] mt-0.5">
-                    Pick an amount to open the dedicated Binance Pay checkout page.
-                  </p>
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#5B625F] block mb-2.5">
+                    Method
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {/* Crypto (USDT / USDC) */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMethod("CRYPTO")}
+                      className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
+                        selectedMethod === "CRYPTO"
+                          ? "bg-[#FAF9F5] border-2 border-[#111413] shadow-2xs"
+                          : "bg-white border-[#E4E0D3] hover:border-[#111413]/40"
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-[#111413] text-[#D4F04F] text-[10px] font-black">
+                            USDT
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#111413]/10 text-[#111413] text-[10px] font-black">
+                            USDC
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-[#111413]">Crypto</div>
+                        <div className="text-[11px] text-[#5B625F]">
+                          TRC20, BEP20, SOL, POL, ARB • Min $5
+                        </div>
+                      </div>
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center mt-0.5 shrink-0 ${
+                          selectedMethod === "CRYPTO"
+                            ? "border-[#111413] bg-[#111413]"
+                            : "border-[#C9C4B5]"
+                        }`}
+                      >
+                        {selectedMethod === "CRYPTO" && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#D4F04F]" />
+                        )}
+                      </span>
+                    </button>
+
+                    {/* Binance Pay */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMethod("BINANCE_PAY")}
+                      className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
+                        selectedMethod === "BINANCE_PAY"
+                          ? "bg-[#FAF9F5] border-2 border-[#111413] shadow-2xs"
+                          : "bg-white border-[#E4E0D3] hover:border-[#111413]/40"
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-black">
+                            PAY
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-[#111413]">Binance Pay</div>
+                        <div className="text-[11px] text-[#5B625F]">
+                          UID / Order ID • Min ₹50
+                        </div>
+                      </div>
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center mt-0.5 shrink-0 ${
+                          selectedMethod === "BINANCE_PAY"
+                            ? "border-[#111413] bg-[#111413]"
+                            : "border-[#C9C4B5]"
+                        }`}
+                      >
+                        {selectedMethod === "BINANCE_PAY" && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#D4F04F]" />
+                        )}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Presets */}
                 <div className="flex flex-wrap gap-2">
-                  {[100, 250, 500, 1000, 2500].map((amt) => (
+                  {[250, 450, 900, 2250, 4500].map((amt) => (
                     <button
                       key={amt}
                       type="button"
@@ -440,7 +518,7 @@ export default function WalletPage() {
                         min="50"
                         value={inrAmountStr}
                         onChange={(e) => handleInrChange(e.target.value)}
-                        placeholder="250"
+                        placeholder="450"
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] focus:bg-white focus:border-[#111413] text-sm font-bold text-[#111413] font-mono outline-none transition-colors"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#5B625F]">
@@ -455,7 +533,7 @@ export default function WalletPage() {
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-[#5B625F] block">
-                      Equivalent (USDT)
+                      Equivalent (USD / USDT)
                     </label>
                     <div className="relative">
                       <input
@@ -464,38 +542,35 @@ export default function WalletPage() {
                         min="0.5"
                         value={usdAmountStr}
                         onChange={(e) => handleUsdChange(e.target.value)}
-                        placeholder="2.78"
+                        placeholder="5.00"
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] focus:bg-white focus:border-[#111413] text-sm font-bold text-[#111413] font-mono outline-none transition-colors"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#5B625F]">
-                        USDT
+                        USD
                       </span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  id="addfunds-pay-btn"
-                  onClick={handleProceedToCheckout}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-[#D4F04F] hover:bg-[#C5E23A] active:scale-[0.98] text-[#111413] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
-                >
-                  <span>
-                    Binance Pay {inrVal > 0 ? `(₹${inrVal.toFixed(0)})` : ""}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                <Link
-                  href="/wallet/crypto"
-                  className="w-full py-3.5 px-4 rounded-2xl bg-[#111413] hover:bg-[#232826] active:scale-[0.98] text-[#D4F04F] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
-                >
-                  <span>Crypto (USDT / USDC)</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
+              <button
+                type="button"
+                id="addfunds-pay-btn"
+                onClick={() => {
+                  if (selectedMethod === "CRYPTO") {
+                    const usd = Math.max(5, Number(usdAmountStr) || 5);
+                    router.push(`/wallet/crypto?amountUsd=${usd.toFixed(2)}`);
+                  } else {
+                    handleProceedToCheckout();
+                  }
+                }}
+                className="w-full py-3.5 px-5 rounded-2xl bg-[#111413] hover:bg-[#232826] active:scale-[0.98] text-[#D4F04F] text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
+              >
+                <span>
+                  Pay {selectedMethod === "CRYPTO" ? `with Crypto ($${Number(usdAmountStr || 0).toFixed(2)})` : `with Binance Pay (₹${inrVal > 0 ? inrVal.toFixed(0) : "0"})`}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
