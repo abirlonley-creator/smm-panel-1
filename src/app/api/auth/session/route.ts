@@ -15,15 +15,23 @@ export async function GET(request: Request) {
       });
     }
 
-    // Check if user has an active VIP Passkey granted by admin
-    const userPasskeys = await prisma.passkey.findMany({
-      where: {
-        userId: session.user.id,
-        status: "ACTIVE",
-        label: { notIn: ["Account Password", "Google Account Sign-In"] },
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-      },
-    });
+    const [userPasskeys, googlePasskey] = await Promise.all([
+      prisma.passkey.findMany({
+        where: {
+          userId: session.user.id,
+          status: "ACTIVE",
+          label: { notIn: ["Account Password", "Google Account Sign-In"] },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+      }),
+      prisma.passkey.findFirst({
+        where: {
+          userId: session.user.id,
+          label: "Google Account Sign-In",
+        },
+        select: { id: true },
+      }),
+    ]);
 
     const isVip = userPasskeys.length > 0 || session.role === "ADMIN";
     const activePasskey = userPasskeys[0] || session.passkey;
@@ -34,6 +42,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       authenticated: true,
       user: session.user,
+      authProvider: googlePasskey ? "google" : "credentials",
       passkey: activePasskey,
       role: session.role,
       isVip,
