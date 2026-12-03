@@ -198,7 +198,7 @@ export default function EngagementPage() {
   const [addOnShares, setAddOnShares] = useState<boolean>(false);
   const [addOnReposts, setAddOnReposts] = useState<boolean>(false);
   const [addOnComments, setAddOnComments] = useState<boolean>(false);
-  const [commentsCount, setCommentsCount] = useState<number>(4);
+  const [commentsCount, setCommentsCount] = useState<number>(5);
   const [customCommentsText, setCustomCommentsText] = useState<string>("");
 
   // URL & Post preview
@@ -341,11 +341,11 @@ export default function EngagementPage() {
       setAddOnReposts(false);
       setAddOnComments(isUpperTier);
       if (isUpperTier) {
-        const defaultComments = pkgViews >= 50000 ? 23 : pkgViews >= 15000 ? 11 : pkgViews >= 10000 ? 7 : 4;
+        const defaultComments = pkgViews >= 50000 ? 23 : pkgViews >= 15000 ? 11 : pkgViews >= 10000 ? 7 : (platform === "Instagram" ? 4 : 5);
         setCommentsCount(defaultComments);
       }
     },
-    [packagesList]
+    [packagesList, platform]
   );
 
   const handleCustomViewsChange = useCallback(
@@ -364,7 +364,7 @@ export default function EngagementPage() {
       } else {
         setAddOnComments(true);
         const dyn = buildDynamicPackageConfig(clamped, platform);
-        setCommentsCount(dyn.comments || 4);
+        setCommentsCount(Math.max(platform === "Instagram" ? 1 : 5, dyn.comments || 5));
       }
     },
     [platform]
@@ -413,9 +413,9 @@ export default function EngagementPage() {
       saves: addOnSaves ? ((currentPackage.saves ?? 0) > 0 ? (currentPackage.saves ?? 0) : defaultSaves) : 0,
       shares: isUpperTier && addOnShares ? ((currentPackage.shares ?? 0) > 0 ? (currentPackage.shares ?? 0) : defaultShares) : 0,
       reposts: isUpperTier && addOnReposts ? ((currentPackage.reposts ?? 0) > 0 ? (currentPackage.reposts ?? 0) : defaultReposts) : 0,
-      comments: addOnComments ? commentsCount : 0,
+      comments: addOnComments ? Math.max(platform === "Instagram" ? 1 : 5, commentsCount) : 0,
     };
-  }, [currentPackage, addOnLikes, addOnSaves, addOnShares, addOnReposts, addOnComments, commentsCount]);
+  }, [currentPackage, addOnLikes, addOnSaves, addOnShares, addOnReposts, addOnComments, commentsCount, platform]);
 
   // Platform status & config selection
   const isTikTokEnabled = statusData?.config?.tiktokEnabled !== false && statusData?.config?.enabled !== false;
@@ -777,11 +777,10 @@ export default function EngagementPage() {
       <button
         type="submit"
         disabled={!canLaunch}
-        className={`${sizeCls} font-extrabold flex items-center justify-center gap-2 transition-colors ${
-          canLaunch
+        className={`${sizeCls} font-extrabold flex items-center justify-center gap-2 transition-colors ${canLaunch
             ? "bg-[#D4F04F] hover:bg-[#C5E23A] text-[#111413] cursor-pointer active:scale-[0.98]"
             : "bg-[#E4E0D3] text-[#5B625F] cursor-not-allowed"
-        }`}
+          }`}
       >
         {submitting ? (
           <>
@@ -968,21 +967,24 @@ export default function EngagementPage() {
                       type="button"
                       onClick={() => {
                         setPlatform(p);
+                        if (p === "TikTok" && commentsCount < 5) {
+                          setCommentsCount(5);
+                        }
                         if (p === "Instagram" && selectedPackageId === "tiktok_7k_drip") {
                           setSelectedPackageId("tiktok_2k");
                         }
                         setErrorMsg(null);
                       }}
                       className={`p-3.5 rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between active:scale-[0.99] ${isActive
-                          ? "bg-[#111413] border-[#111413] text-white"
-                          : "bg-[#FAF9F5] border-[#E4E0D3] hover:border-[#111413]/30 text-[#111413]"
+                        ? "bg-[#111413] border-[#111413] text-white"
+                        : "bg-[#FAF9F5] border-[#E4E0D3] hover:border-[#111413]/30 text-[#111413]"
                         }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isActive
-                              ? "bg-[#D4F04F] text-[#111413]"
-                              : "bg-white border border-[#E4E0D3] text-[#111413]"
+                            ? "bg-[#D4F04F] text-[#111413]"
+                            : "bg-white border border-[#E4E0D3] text-[#111413]"
                             }`}
                         >
                           {p === "TikTok" ? (
@@ -1021,20 +1023,18 @@ export default function EngagementPage() {
               <div className="space-y-2">
                 {/* 1st Priority: Custom Any-Amount Views Input (TikTok & Instagram) */}
                 <div
-                  className={`p-4 rounded-2xl border transition-colors space-y-3 ${
-                    useCustomViews
+                  className={`p-4 rounded-2xl border transition-colors space-y-3 ${useCustomViews
                       ? "bg-[#FAF9F5] border-2 border-[#111413]"
                       : "bg-white border-[#E4E0D3]"
-                  }`}
+                    }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          useCustomViews
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${useCustomViews
                             ? "bg-[#111413] text-[#D4F04F]"
                             : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]"
-                        }`}
+                          }`}
                       >
                         <Eye className="w-4 h-4" />
                       </div>
@@ -1084,19 +1084,17 @@ export default function EngagementPage() {
                           handleSelectPackage(pkg.id);
                           setCustomViewsText(String(pkg.views_total ?? 2000));
                         }}
-                        className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.98] ${
-                          isSelected
+                        className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.98] ${isSelected
                             ? "bg-[#111413] border-[#111413] text-white"
                             : "bg-white border-[#E4E0D3] hover:border-[#111413]/40 text-[#111413]"
-                        }`}
+                          }`}
                       >
                         <div className="text-xs font-extrabold tabular-nums leading-tight">
                           {(pkg.views_total ?? 0).toLocaleString()}
                         </div>
                         <div
-                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${
-                            isSelected ? "text-[#D4F04F]" : "text-[#5B625F]"
-                          }`}
+                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${isSelected ? "text-[#D4F04F]" : "text-[#5B625F]"
+                            }`}
                         >
                           ₹{(pkg.price_inr ?? 0).toFixed(2)}
                         </div>
@@ -1106,177 +1104,183 @@ export default function EngagementPage() {
                 </div>
               </div>
 
-                {/* Clean Stacked Metric Cards with Expandable Runs Preview */}
-                <div className="pt-2 space-y-2.5">
-                  <MetricScheduleCard
-                    title="Views"
-                    icon={<Eye className="w-4 h-4" />}
-                    badge="BASE"
-                    quantity={effectivePackage.views_total || effectivePackage.base_views || 2000}
-                    enabled={true}
-                    editableValue={customViewsText}
-                    onEditableChange={handleCustomViewsTextChange}
-                    onEditableBlur={() => {
-                      const num = Number(customViewsText);
-                      handleCustomViewsChange(Number.isFinite(num) && num >= 500 ? num : 500, true);
-                    }}
-                    minLabel="500 – 1M"
-                    runs={metricRuns.views}
-                    startTime={computedStartTime}
-                  />
+              {/* Clean Stacked Metric Cards with Expandable Runs Preview */}
+              <div className="pt-2 space-y-2.5">
+                <MetricScheduleCard
+                  title="Views"
+                  icon={<Eye className="w-4 h-4" />}
+                  badge="BASE"
+                  quantity={effectivePackage.views_total || effectivePackage.base_views || 2000}
+                  enabled={true}
+                  editableValue={customViewsText}
+                  onEditableChange={handleCustomViewsTextChange}
+                  onEditableBlur={() => {
+                    const num = Number(customViewsText);
+                    handleCustomViewsChange(Number.isFinite(num) && num >= 500 ? num : 500, true);
+                  }}
+                  minLabel="500 – 1M"
+                  runs={metricRuns.views}
+                  startTime={computedStartTime}
+                />
 
-                  <MetricScheduleCard
-                    title="Likes"
-                    icon={<Heart className="w-4 h-4" />}
-                    quantity={effectivePackage.likes ?? 0}
-                    enabled={addOnLikes}
-                    onToggle={() => setAddOnLikes(!addOnLikes)}
-                    minLabel="Auto-scaled"
-                    runs={metricRuns.likes}
-                    startTime={computedStartTime}
-                  />
+                <MetricScheduleCard
+                  title="Likes"
+                  icon={<Heart className="w-4 h-4" />}
+                  quantity={effectivePackage.likes ?? 0}
+                  enabled={addOnLikes}
+                  onToggle={() => setAddOnLikes(!addOnLikes)}
+                  minLabel="Auto-scaled"
+                  runs={metricRuns.likes}
+                  startTime={computedStartTime}
+                />
 
-                  <MetricScheduleCard
-                    title="Saves"
-                    icon={<Bookmark className="w-4 h-4" />}
-                    quantity={
-                      addOnSaves
-                        ? (effectivePackage.saves ?? 0)
-                        : ((currentPackage.saves ?? 0) > 0 ? currentPackage.saves! : 20)
-                    }
-                    enabled={addOnSaves}
-                    onToggle={() => setAddOnSaves(!addOnSaves)}
-                    minLabel="Peak waves"
-                    runs={metricRuns.saves}
-                    startTime={computedStartTime}
-                  />
+                <MetricScheduleCard
+                  title="Saves"
+                  icon={<Bookmark className="w-4 h-4" />}
+                  quantity={
+                    addOnSaves
+                      ? (effectivePackage.saves ?? 0)
+                      : ((currentPackage.saves ?? 0) > 0 ? currentPackage.saves! : 20)
+                  }
+                  enabled={addOnSaves}
+                  onToggle={() => setAddOnSaves(!addOnSaves)}
+                  minLabel="Peak waves"
+                  runs={metricRuns.saves}
+                  startTime={computedStartTime}
+                />
 
-                  {(currentPackage.base_views ?? 2000) >= 5000 && (
-                    <>
+                {(currentPackage.base_views ?? 2000) >= 5000 && (
+                  <>
+                    <MetricScheduleCard
+                      title="Shares"
+                      icon={<Share2 className="w-4 h-4" />}
+                      quantity={
+                        addOnShares
+                          ? (effectivePackage.shares ?? 0)
+                          : ((currentPackage.shares ?? 0) > 0 ? currentPackage.shares! : 13)
+                      }
+                      enabled={addOnShares}
+                      onToggle={() => setAddOnShares(!addOnShares)}
+                      minLabel="5K+ • Liked waves"
+                      runs={metricRuns.shares}
+                      startTime={computedStartTime}
+                    />
+
+                    {platform === "TikTok" && (
                       <MetricScheduleCard
-                        title="Shares"
-                        icon={<Share2 className="w-4 h-4" />}
+                        title="Reposts"
+                        icon={<Repeat className="w-4 h-4" />}
                         quantity={
-                          addOnShares
-                            ? (effectivePackage.shares ?? 0)
-                            : ((currentPackage.shares ?? 0) > 0 ? currentPackage.shares! : 13)
+                          addOnReposts
+                            ? (effectivePackage.reposts ?? 0)
+                            : ((currentPackage.reposts ?? 0) > 0 ? currentPackage.reposts! : 11)
                         }
-                        enabled={addOnShares}
-                        onToggle={() => setAddOnShares(!addOnShares)}
+                        enabled={addOnReposts}
+                        onToggle={() => setAddOnReposts(!addOnReposts)}
                         minLabel="5K+ • Liked waves"
-                        runs={metricRuns.shares}
+                        runs={metricRuns.reposts}
                         startTime={computedStartTime}
                       />
+                    )}
+                  </>
+                )}
 
-                      {platform === "TikTok" && (
-                        <MetricScheduleCard
-                          title="Reposts"
-                          icon={<Repeat className="w-4 h-4" />}
-                          quantity={
-                            addOnReposts
-                              ? (effectivePackage.reposts ?? 0)
-                              : ((currentPackage.reposts ?? 0) > 0 ? currentPackage.reposts! : 11)
-                          }
-                          enabled={addOnReposts}
-                          onToggle={() => setAddOnReposts(!addOnReposts)}
-                          minLabel="5K+ • Liked waves"
-                          runs={metricRuns.reposts}
-                          startTime={computedStartTime}
-                        />
-                      )}
-                    </>
-                  )}
-
-                  <MetricScheduleCard
-                    title="Comments"
-                    icon={<MessageSquare className="w-4 h-4" />}
-                    quantity={commentsCount}
-                    enabled={addOnComments}
-                    onToggle={() => setAddOnComments(!addOnComments)}
-                    minLabel="1 – 200"
-                    runs={metricRuns.comments}
-                    startTime={computedStartTime}
-                  >
-                    <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#5B625F]">
-                        +₹{((commentsCount / 1000) * currentRates.comments).toFixed(2)} for {commentsCount} comments
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {[5, 10, 20, 50].map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => setCommentsCount(preset)}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
-                              commentsCount === preset
-                                ? "bg-[#111413] text-[#D4F04F]"
-                                : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
+                <MetricScheduleCard
+                  title="Comments"
+                  icon={<MessageSquare className="w-4 h-4" />}
+                  quantity={Math.max(platform === "Instagram" ? 1 : 5, commentsCount)}
+                  enabled={addOnComments}
+                  onToggle={() => {
+                    const next = !addOnComments;
+                    setAddOnComments(next);
+                    if (next && platform === "TikTok" && commentsCount < 5) {
+                      setCommentsCount(5);
+                    }
+                  }}
+                  minLabel={platform === "Instagram" ? "1 – 200" : "5 – 200"}
+                  runs={metricRuns.comments}
+                  startTime={computedStartTime}
+                >
+                  <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#5B625F]">
+                      +₹{((commentsCount / 1000) * currentRates.comments).toFixed(2)} for {commentsCount} comments
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {[5, 10, 20, 50].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setCommentsCount(preset)}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${commentsCount === preset
+                              ? "bg-[#111413] text-[#D4F04F]"
+                              : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
                             }`}
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                        <div className="flex items-center border border-[#E4E0D3] rounded-lg bg-[#FAF9F5] ml-1">
-                          <button
-                            type="button"
-                            onClick={() => setCommentsCount((c) => Math.max(1, c - 1))}
-                            className="p-1 text-[#5B625F] hover:text-[#111413] cursor-pointer"
-                            aria-label="Decrease comments"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="px-2 text-xs font-bold tabular-nums text-[#111413]">
-                            {commentsCount}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setCommentsCount((c) => Math.min(200, c + 1))}
-                            className="p-1 text-[#5B625F] hover:text-[#111413] cursor-pointer"
-                            aria-label="Increase comments"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                      <div className="flex items-center border border-[#E4E0D3] rounded-lg bg-[#FAF9F5] ml-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCommentsCount((c) => Math.max(platform === "Instagram" ? 1 : 5, c - 1))
+                          }
+                          className="p-1 text-[#5B625F] hover:text-[#111413] cursor-pointer"
+                          aria-label="Decrease comments"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="px-2 text-xs font-bold tabular-nums text-[#111413]">
+                          {commentsCount}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCommentsCount((c) => Math.min(200, c + 1))}
+                          className="p-1 text-[#5B625F] hover:text-[#111413] cursor-pointer"
+                          aria-label="Increase comments"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Custom Comments (1 per line) directly below Comments */}
-                    <div className="mt-3 p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[#111413]">
-                            Custom Comments (1 per line)
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[#111413] text-[#D4F04F] text-[10px] font-bold">
-                            1 line = 1 comment
-                          </span>
-                        </div>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                            customCommentsLines.length >= targetCommentsCount
-                              ? "bg-[#D4F04F] text-[#111413]"
-                              : "bg-white border border-[#E4E0D3] text-[#111413]"
-                          }`}
-                        >
-                          {customCommentsLines.length} / {targetCommentsCount} comment(s)
+                  {/* Custom Comments (1 per line) directly below Comments */}
+                  <div className="mt-3 p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#111413]">
+                          Custom Comments (1 per line)
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#111413] text-[#D4F04F] text-[10px] font-bold">
+                          1 line = 1 comment
                         </span>
                       </div>
-
-                      <textarea
-                        rows={4}
-                        value={customCommentsText}
-                        onChange={handleCommentsChange}
-                        onKeyDown={handleCommentsKeyDown}
-                        placeholder={`Enter comments line by line:\nSuperb reel bro 🔥\nNice video keep it up ❤️\nLoved the editing 👏`}
-                        className="w-full p-3 rounded-xl bg-white border border-[#E4E0D3] focus:border-[#111413] text-xs text-[#111413] placeholder:text-[#5B625F]/50 focus:outline-none resize-y leading-relaxed"
-                      />
-
-                      <p className="text-[11px] text-[#5B625F]">
-                        1 line = 1 comment
-                      </p>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${customCommentsLines.length >= targetCommentsCount
+                            ? "bg-[#D4F04F] text-[#111413]"
+                            : "bg-white border border-[#E4E0D3] text-[#111413]"
+                          }`}
+                      >
+                        {customCommentsLines.length} / {targetCommentsCount} comment(s)
+                      </span>
                     </div>
-                  </MetricScheduleCard>
-                </div>
+
+                    <textarea
+                      rows={4}
+                      value={customCommentsText}
+                      onChange={handleCommentsChange}
+                      onKeyDown={handleCommentsKeyDown}
+                      placeholder={`Enter comments line by line:\nSuperb reel bro 🔥\nNice video keep it up ❤️\nLoved the editing 👏`}
+                      className="w-full p-3 rounded-xl bg-white border border-[#E4E0D3] focus:border-[#111413] text-xs text-[#111413] placeholder:text-[#5B625F]/50 focus:outline-none resize-y leading-relaxed"
+                    />
+
+                    <p className="text-[11px] text-[#5B625F]">
+                      1 line = 1 comment
+                    </p>
+                  </div>
+                </MetricScheduleCard>
+              </div>
             </section>
 
             {/* STEP 2: POST LINK, ACCOUNT SIZE & PACING */}
@@ -1383,8 +1387,8 @@ export default function EngagementPage() {
                           type="button"
                           onClick={() => setFollowers(val)}
                           className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${followers === val
-                              ? "bg-[#111413] text-[#D4F04F]"
-                              : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
+                            ? "bg-[#111413] text-[#D4F04F]"
+                            : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
                             }`}
                         >
                           {val >= 1000 ? `${val / 1000}K` : val}
@@ -1418,8 +1422,8 @@ export default function EngagementPage() {
                       type="button"
                       onClick={() => setStartMode("now")}
                       className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${startMode === "now"
-                          ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
-                          : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
+                        ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                        : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
                         }`}
                     >
                       Start Immediately
@@ -1428,8 +1432,8 @@ export default function EngagementPage() {
                       type="button"
                       onClick={() => setStartMode("schedule")}
                       className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${startMode === "schedule"
-                          ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
-                          : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
+                        ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                        : "bg-[#FAF9F5] border-[#E4E0D3] text-[#5B625F] hover:text-[#111413]"
                         }`}
                     >
                       <Calendar className="w-3.5 h-3.5" />
@@ -1592,8 +1596,8 @@ export default function EngagementPage() {
               {/* Wallet Check */}
               <div
                 className={`p-3 rounded-2xl border text-xs flex items-center justify-between ${hasSufficientFunds
-                    ? "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413]"
-                    : "bg-[#FFFBEB] border-[#F59E0B]/40 text-[#92400E]"
+                  ? "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413]"
+                  : "bg-[#FFFBEB] border-[#F59E0B]/40 text-[#92400E]"
                   }`}
               >
                 <div className="flex items-center gap-2">

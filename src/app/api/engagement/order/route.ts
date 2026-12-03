@@ -398,12 +398,26 @@ export async function POST(request: Request) {
       (parsed.plannedComments && parsed.plannedComments.length > 0);
 
     if (hasComments) {
+      if (platform === "TikTok" && parsed.batches) {
+        const invalidCommentBatch = parsed.batches.find(
+          (b) => b.service === "comments" && b.quantity > 0 && b.quantity < 5
+        );
+        if (invalidCommentBatch) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "TikTok minimum comments per scheduled batch is 5.",
+            },
+            { status: 400 }
+          );
+        }
+      }
       zeofameCommentsService = await resolveService(commentsConn.id, commentsServiceId, commentsAdapter, {
         name: platform === "Instagram" ? "Instagram Comments" : "TikTok Comments",
         category: platform === "Instagram" ? "Instagram Comments" : "TikTok Comments",
         platform,
         ratePer1000: 15.00,
-        minQuantity: 1,
+        minQuantity: platform === "Instagram" ? 1 : 5,
         maxQuantity: 10000,
       });
     }

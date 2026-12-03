@@ -252,7 +252,7 @@ export const DEFAULT_PROVIDER_MINIMUMS: ProviderMinimums = {
   saves: 10,
   reposts: 10,
   shares: 10,
-  comments: 1,
+  comments: 5,
 };
 
 export const DEFAULT_INSTAGRAM_PROVIDER_MINIMUMS: ProviderMinimums = {
@@ -370,7 +370,8 @@ export function buildDynamicPackageConfig(
   const saves = v >= 2000 ? Math.max(10, Math.round(v * 0.0055)) : 0;
   const shares = isUpperTier ? Math.max(13, Math.round(v * 0.0035)) : 0;
   const reposts = platform === "TikTok" && isUpperTier ? Math.max(11, Math.round(v * 0.0022)) : 0;
-  const comments = isUpperTier ? Math.max(3, Math.round(v * 0.0007)) : 0;
+  const minComments = platform === "Instagram" ? 1 : 5;
+  const comments = isUpperTier ? Math.max(minComments, Math.round(v * 0.0007)) : 0;
   const pushMin = Math.max(200, Math.round(v * 0.08));
   const pushMax = Math.max(pushMin + 100, Math.round(v * 0.16));
 
@@ -398,7 +399,7 @@ export const DEFAULT_TIKTOK_CONFIG: PlatformConfig = {
   platform: "TikTok",
   packages: DEFAULT_PACKAGES,
   providerMinimums: DEFAULT_PROVIDER_MINIMUMS,
-  effectiveMinimums: { comments: 1, saves: 10, views: 100, likes: 10, shares: 10, reposts: 10 },
+  effectiveMinimums: { comments: 5, saves: 10, views: 100, likes: 10, shares: 10, reposts: 10 },
   rateRanges: DEFAULT_RATE_RANGES,
   commentsMode: "HYBRID",
   engineParams: DEFAULT_ENGINE_PARAMS,
@@ -991,15 +992,26 @@ export function applyEndFlush(
         }
       }
     } else if (s === "comments") {
-      // Scatter remaining comments 1-by-1 across eligible rows (preferring blank rows)
-      const zeroCands = candidates.filter((idx) => rows[idx].comments === 0);
-      const targetList = zeroCands.length >= rem ? zeroCands : candidates;
-      for (let cIdx = 0; cIdx < targetList.length && rem > 0; cIdx++) {
-        const idx = targetList[cIdx];
-        rows[idx].comments += 1;
-        rem -= 1;
-        if (!sFlush.includes(idx)) sFlush.push(idx);
-        localFlushAdds.comments[idx] = (localFlushAdds.comments[idx] || 0) + 1;
+      if (effMin <= 1) {
+        // Instagram (min 1): scatter remaining comments 1-by-1 across eligible rows
+        const zeroCands = candidates.filter((idx) => rows[idx].comments === 0);
+        const targetList = zeroCands.length >= rem ? zeroCands : candidates;
+        for (let cIdx = 0; cIdx < targetList.length && rem > 0; cIdx++) {
+          const idx = targetList[cIdx];
+          rows[idx].comments += 1;
+          rem -= 1;
+          if (!sFlush.includes(idx)) sFlush.push(idx);
+          localFlushAdds.comments[idx] = (localFlushAdds.comments[idx] || 0) + 1;
+        }
+      } else if (rem >= effMin) {
+        // TikTok (min 5): release >= effMin chunk on a peak candidate row; leftovers merge below
+        const idx = top3[0];
+        if (idx !== undefined) {
+          rows[idx].comments += rem;
+          localFlushAdds.comments[idx] = (localFlushAdds.comments[idx] || 0) + rem;
+          if (!sFlush.includes(idx)) sFlush.push(idx);
+          rem = 0;
+        }
       }
     } else {
       if (rem >= effMin) {
@@ -1312,17 +1324,21 @@ export function distributeEngagement(
         }
 
         if (s === "comments") {
-          // Comments minimum is 1: scatter 1 comment randomly with a 2-batch (30-45m) cooldown when possible
+          const cMin = Math.max(1, effMin);
+          if (remaining.comments < cMin) {
+            continue;
+          }
           const minGapBatches = (totals.comments || 0) <= Math.floor(N * 0.35) ? 3 : 1;
           if (i - lastCommentIdx < minGapBatches && !isFinal12) {
             continue;
           }
           const commentProb = isFinal12 ? 0.65 : Math.min(0.45, Math.max(0.18, (totals.comments || 1) / Math.max(1, N * 0.6)));
-          if (rng.uniform(0, 1) < commentProb && remaining.comments > 0) {
-            b.comments = 1;
+          if (rng.uniform(0, 1) < commentProb && remaining.comments >= cMin) {
+            const rel = cMin === 1 ? 1 : Math.min(remaining.comments, cMin);
+            b.comments = rel;
             lastCommentIdx = i;
-            buffers.comments = Math.max(0, buffers.comments - 1);
-            remaining.comments -= 1;
+            buffers.comments = Math.max(0, buffers.comments - rel);
+            remaining.comments -= rel;
             lastReleaseViews.comments = cumViews;
             countedViewsSinceLastRelease.comments = 0;
             currentCombo.add("comments");
