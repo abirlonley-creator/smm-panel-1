@@ -146,8 +146,12 @@ export default function EngagementOrderDetailPage() {
 
   useEffect(() => {
     fetchOrderDetail();
-    // Auto-polling every 8 seconds for live progress
-    const interval = setInterval(fetchOrderDetail, 8000);
+    // Auto-polling every 25 seconds for live progress (skip hidden tabs)
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchOrderDetail();
+      }
+    }, 25000);
     return () => clearInterval(interval);
   }, [orderId]);
 

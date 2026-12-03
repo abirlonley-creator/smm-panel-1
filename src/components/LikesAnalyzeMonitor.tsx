@@ -373,11 +373,15 @@ export function LikesAnalyzeMonitor({ service, targetUrl }: LikesAnalyzeMonitorP
 
   useEffect(() => { void loadSessions(); }, [loadSessions]);
 
-  // Polling
+  // Polling (25s, skip hidden tabs)
   useEffect(() => {
     if (!selectedSessionId) return;
     if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => loadSessionState(selectedSessionId), 10000);
+    pollRef.current = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        loadSessionState(selectedSessionId);
+      }
+    }, 25000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [selectedSessionId, loadSessionState]);
 

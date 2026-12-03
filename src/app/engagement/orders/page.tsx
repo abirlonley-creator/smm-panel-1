@@ -103,7 +103,11 @@ export default function EngagementOrdersPage() {
 
   useEffect(() => {
     loadOrders();
-    const interval = setInterval(loadOrders, 15000);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        loadOrders();
+      }
+    }, 30000);
     return () => clearInterval(interval);
   }, []);
 

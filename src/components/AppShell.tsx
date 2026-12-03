@@ -117,11 +117,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // Monitor maintenance and admin status continuously
+  // Monitor maintenance and admin status (visibility-aware, 60s interval, skipped on public pages)
   useEffect(() => {
+    if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage) return;
     let active = true;
 
     async function checkMaintenance() {
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const res = await fetch("/api/system/maintenance", { cache: "no-store" });
         const data = await res.json();
@@ -136,18 +138,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             });
           }
         }
-      } catch (err) {
+      } catch {
         // ignore network hiccup
       }
     }
 
     checkMaintenance();
-    const interval = setInterval(checkMaintenance, 4000);
+    const interval = setInterval(checkMaintenance, 60000);
+    const onVis = () => {
+      if (!document.hidden) checkMaintenance();
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       active = false;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [isLoginPage, isSignupPage, isLandingPage, isApiDocsPage]);
 
   if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage) {
     return <>{children}</>;

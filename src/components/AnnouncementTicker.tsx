@@ -47,8 +47,12 @@ export function AnnouncementTicker() {
   useEffect(() => {
     fetchAnnouncement();
 
-    // Check periodically for updates
-    const interval = setInterval(fetchAnnouncement, 30000);
+    // Check periodically for updates (2m, skip hidden tabs)
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchAnnouncement();
+      }
+    }, 120000);
 
     // Also listen for instant updates dispatched by the admin panel
     const handleUpdate = () => fetchAnnouncement();

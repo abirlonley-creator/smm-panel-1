@@ -88,7 +88,11 @@ export function AlertsHealthTab() {
 
   useEffect(() => {
     loadAlerts();
-    const interval = setInterval(loadAlerts, 15000);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        loadAlerts();
+      }
+    }, 45000);
     return () => clearInterval(interval);
   }, []);
 
