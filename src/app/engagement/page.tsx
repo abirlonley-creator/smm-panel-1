@@ -851,22 +851,6 @@ export default function EngagementPage() {
           </div>
         </div>
 
-        {/* PAGE HEADER */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#111413] leading-tight">
-              Organic Engagement Builder
-            </h1>
-            <p className="text-sm text-[#5B625F] mt-1">
-              Views-first micro-batches designed to match real discovery pacing.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E4E0D3] text-[11px] font-semibold text-[#5E8C1F] self-start sm:self-auto">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#5E8C1F]" />
-            Instant Schedule Queue Ready
-          </span>
-        </div>
-
         {/* ALERTS & RECEIPT */}
         <AnimatePresence>
           {successReceipt && (
@@ -942,17 +926,14 @@ export default function EngagementPage() {
         <form onSubmit={handleCreateOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: 3 FOCUSED BUILDER CARDS */}
           <div className="lg:col-span-8 space-y-5">
-            {/* STEP 1: PLATFORM & PACKAGE */}
-            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-subtle space-y-5">
+            {/* STEP 1: PLATFORM & VOLUME */}
+            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-sm space-y-5">
               <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#E4E0D3]">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-full bg-[#111413] text-[#D4F04F] text-xs font-black flex items-center justify-center">
+                  <span className="w-7 h-7 rounded-xl bg-[#111413] text-[#D4F04F] text-xs font-black flex items-center justify-center">
                     1
                   </span>
-                  <div>
-                    <h2 className="text-base font-bold text-[#111413]">Platform & Volume</h2>
-                    <p className="text-xs text-[#5B625F]">Pick your target platform, base tier, and optional signals.</p>
-                  </div>
+                  <h2 className="text-base font-bold text-[#111413]">Campaign Setup</h2>
                 </div>
               </div>
 
