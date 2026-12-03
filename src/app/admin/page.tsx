@@ -435,12 +435,14 @@ export default function AdminPage() {
     return () => window.removeEventListener("announcement-updated", handleAnnUpdate);
   }, []);
 
-  // Auto-refresh alerts
+  // Auto-refresh alerts (45s, skip hidden tabs)
   useEffect(() => {
     if (!autoRefresh || !session?.authenticated) return;
     const interval = setInterval(() => {
-      loadAlerts();
-    }, 15000);
+      if (typeof document === "undefined" || !document.hidden) {
+        loadAlerts();
+      }
+    }, 45000);
     return () => clearInterval(interval);
   }, [autoRefresh, session?.authenticated]);
 

@@ -124,6 +124,7 @@ export async function GET(request: Request) {
             createdAt: true,
           },
           orderBy: { createdAt: "desc" },
+          take: 25,
         },
         engagementOrders: {
           select: {
@@ -146,9 +147,11 @@ export async function GET(request: Request) {
                 status: true,
                 service: { select: { ratePer1000: true } },
               },
+              take: 50,
             },
           },
           orderBy: { createdAt: "desc" },
+          take: 25,
         },
         walletTransactions: {
           select: {
