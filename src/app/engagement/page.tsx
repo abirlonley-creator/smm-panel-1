@@ -1062,14 +1062,6 @@ export default function EngagementPage() {
                         }}
                         className="w-40 px-3.5 py-2.5 rounded-xl border border-[#E4E0D3] bg-white text-base font-extrabold text-[#111413] tabular-nums outline-none focus:border-[#111413]"
                       />
-                      <button
-                        type="button"
-                        onClick={() => handleCustomViewsChange(1000000, true)}
-                        className="px-3 py-2.5 rounded-xl bg-[#111413] hover:bg-[#232826] text-[#D4F04F] text-xs font-bold transition-colors cursor-pointer shrink-0"
-                        title="Set maximum 1,000,000 views"
-                      >
-                        Max 1M
-                      </button>
                     </div>
                   </div>
                 </div>
