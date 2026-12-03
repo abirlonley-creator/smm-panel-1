@@ -184,11 +184,12 @@ export default function EngagementPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [statusData, setStatusData] = useState<EngagementStatusResponse | null>(null);
 
-  // Selected platform & package
+  // Selected platform & package (Custom Views is primary by default)
   const [platform, setPlatform] = useState<"TikTok" | "Instagram">("TikTok");
   const [selectedPackageId, setSelectedPackageId] = useState<string>("tiktok_2k");
-  const [useCustomViews, setUseCustomViews] = useState<boolean>(false);
+  const [useCustomViews, setUseCustomViews] = useState<boolean>(true);
   const [customViewsInput, setCustomViewsInput] = useState<number>(3500);
+  const [customViewsText, setCustomViewsText] = useState<string>("3500");
 
   // Add-ons state (2K Starter defaults to Views + Likes only; 5K+ enables Saves & Comments)
   const [addOnLikes, setAddOnLikes] = useState<boolean>(true);
@@ -347,10 +348,11 @@ export default function EngagementPage() {
   );
 
   const handleCustomViewsChange = useCallback(
-    (rawVal: number) => {
+    (rawVal: number, syncText = true) => {
       const clamped = Math.max(500, Math.min(1_000_000, Math.round(rawVal || 500)));
       setUseCustomViews(true);
       setCustomViewsInput(clamped);
+      if (syncText) setCustomViewsText(String(clamped));
       const isUpperTier = clamped >= 5000;
       setAddOnLikes(true);
       setAddOnSaves(clamped >= 2000);
@@ -365,6 +367,21 @@ export default function EngagementPage() {
       }
     },
     [platform]
+  );
+
+  const handleCustomViewsTextChange = useCallback(
+    (raw: string) => {
+      const digits = raw.replace(/[^0-9]/g, "");
+      setUseCustomViews(true);
+      setCustomViewsText(digits);
+      if (digits.length > 0) {
+        const num = Number(digits);
+        if (Number.isFinite(num) && num >= 500) {
+          handleCustomViewsChange(num, false);
+        }
+      }
+    },
+    [handleCustomViewsChange]
   );
 
   // Calculated start time
@@ -972,131 +989,101 @@ export default function EngagementPage() {
 
               {/* Clean 5-Tier Package Grid */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#5B625F]">
-                    Select Base Tier
-                  </span>
-                  <span className="text-[11px] text-[#5B625F]">
-                    Includes organic view buffer
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
-                  {packagesList.map((pkg, idx) => {
-                    const isSelected = !useCustomViews && currentPackage.id === pkg.id;
-                    const meta = getPresetVisuals(pkg);
-                    const Icon = meta.icon;
-
-                    return (
-                      <button
-                        key={pkg.id}
-                        type="button"
-                        onClick={() => handleSelectPackage(pkg.id)}
-                        className={`relative p-3.5 rounded-2xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-3 active:scale-[0.98] ${idx === 4 ? "col-span-2 sm:col-span-1" : "col-span-1"
-                          } ${isSelected
-                            ? "bg-[#FAF9F5] border-2 border-[#111413] shadow-2xs"
-                            : "bg-white border-[#E4E0D3] hover:border-[#111413]/35"
-                          }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div
-                            className={`w-7 h-7 rounded-xl flex items-center justify-center ${isSelected
-                                ? "bg-[#111413] text-[#D4F04F]"
-                                : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]"
-                              }`}
-                          >
-                            <Icon className="w-3.5 h-3.5" />
-                          </div>
-                          {meta.isPopular ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D4F04F] text-[#111413]">
-                              Popular
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-semibold text-[#5B625F]">
-                              {meta.durationShort}
-                            </span>
-                          )}
-                        </div>
-
-                        <div>
-                          <div className="text-lg font-extrabold text-[#111413] tracking-tight tabular-nums leading-none">
-                            {(pkg.views_total ?? 0).toLocaleString()}
-                          </div>
-                          <div className="text-[11px] font-medium text-[#5B625F] mt-1">
-                            {meta.shortTitle} views
-                          </div>
-                        </div>
-
-                        <div className="pt-2 border-t border-[#E4E0D3]/80 flex items-center justify-between">
-                          <span className="text-sm font-extrabold text-[#111413] tabular-nums">
-                            ₹{(pkg.price_inr ?? 0).toFixed(2)}
-                          </span>
-                          <span
-                            className={`w-4 h-4 rounded-full flex items-center justify-center ${isSelected
-                                ? "bg-[#D4F04F] text-[#111413] border border-[#111413]/20"
-                                : "border border-[#E4E0D3]"
-                              }`}
-                          >
-                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Custom Any-Amount Views Input (TikTok & Instagram) */}
+                {/* 1st Priority: Custom Any-Amount Views Input (TikTok & Instagram) */}
                 <div
-                  className={`p-3.5 rounded-2xl border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  className={`p-4 rounded-2xl border transition-colors space-y-3 ${
                     useCustomViews
                       ? "bg-[#FAF9F5] border-2 border-[#111413]"
                       : "bg-white border-[#E4E0D3]"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                        useCustomViews
-                          ? "bg-[#111413] text-[#D4F04F]"
-                          : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]"
-                      }`}
-                    >
-                      <Eye className="w-4 h-4" />
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          useCustomViews
+                            ? "bg-[#111413] text-[#D4F04F]"
+                            : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]"
+                        }`}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-[#111413]">
+                          Enter Your Views ({platform})
+                        </div>
+                        <div className="text-[11px] text-[#5B625F]">
+                          Any amount from 500 to 1,000,000 — likes, shares, reposts &amp; intervals auto-calculate.
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-xs font-bold text-[#111413]">
-                        Custom Views Amount ({platform})
-                      </div>
-                      <div className="text-[11px] text-[#5B625F]">
-                        Enter any views (500 – 1,000,000). Likes, shares, reposts &amp; intervals auto-scale.
-                      </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={customViewsText}
+                        placeholder="e.g. 5000"
+                        onFocus={() => setUseCustomViews(true)}
+                        onChange={(e) => handleCustomViewsTextChange(e.target.value)}
+                        onBlur={() => {
+                          const num = Number(customViewsText);
+                          handleCustomViewsChange(Number.isFinite(num) && num >= 500 ? num : 500, true);
+                        }}
+                        className="w-40 px-3.5 py-2.5 rounded-xl border border-[#E4E0D3] bg-white text-base font-extrabold text-[#111413] tabular-nums outline-none focus:border-[#111413]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCustomViewsChange(1000000, true)}
+                        className="px-3 py-2.5 rounded-xl bg-[#111413] hover:bg-[#232826] text-[#D4F04F] text-xs font-bold transition-colors cursor-pointer shrink-0"
+                        title="Set maximum 1,000,000 views"
+                      >
+                        Max 1M
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={500}
-                      max={1000000}
-                      step={100}
-                      value={customViewsInput}
-                      onFocus={() => {
-                        if (!useCustomViews) handleCustomViewsChange(customViewsInput);
-                      }}
-                      onChange={(e) => handleCustomViewsChange(Number(e.target.value))}
-                      className="w-36 px-3 py-2 rounded-xl border border-[#E4E0D3] bg-white text-sm font-extrabold text-[#111413] tabular-nums outline-none focus:border-[#111413]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleCustomViewsChange(customViewsInput)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                        useCustomViews
-                          ? "bg-[#111413] text-[#D4F04F]"
-                          : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413] hover:border-[#111413]/40"
-                      }`}
-                    >
-                      {useCustomViews ? "Active" : "Use Custom"}
-                    </button>
-                  </div>
+                </div>
+
+                {/* Compact Quick-Pick Tier Pills */}
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F]">
+                    Quick Presets
+                  </span>
+                  <span className="text-[11px] text-[#5B625F]">
+                    Optional shortcuts
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {packagesList.map((pkg) => {
+                    const isSelected = !useCustomViews && currentPackage.id === pkg.id;
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        onClick={() => {
+                          handleSelectPackage(pkg.id);
+                          setCustomViewsText(String(pkg.views_total ?? 2000));
+                        }}
+                        className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.98] ${
+                          isSelected
+                            ? "bg-[#111413] border-[#111413] text-white"
+                            : "bg-white border-[#E4E0D3] hover:border-[#111413]/40 text-[#111413]"
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold tabular-nums leading-tight">
+                          {(pkg.views_total ?? 0).toLocaleString()}
+                        </div>
+                        <div
+                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${
+                            isSelected ? "text-[#D4F04F]" : "text-[#5B625F]"
+                          }`}
+                        >
+                          ₹{(pkg.price_inr ?? 0).toFixed(2)}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
