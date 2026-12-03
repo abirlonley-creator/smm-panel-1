@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Activity,
   AlertCircle,
@@ -1034,9 +1035,11 @@ export function OrderMonitorTab() {
       {/* =====================================================================
           ADMIN ORDER DETAIL MODAL (Change H.2)
       ====================================================================== */}
-      {selectedOrderId && (
-        <div className="fixed inset-0 z-50 bg-[#252943]/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-[#DEE0ED] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl animate-scaleUp overflow-hidden my-auto">
+      {selectedOrderId &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] bg-[#252943]/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+            <div className="bg-white rounded-3xl border border-[#DEE0ED] max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl animate-scaleUp overflow-hidden my-auto">
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-[#DEE0ED] flex items-center justify-between bg-white shrink-0">
               <div className="flex items-center gap-3">
@@ -1653,7 +1656,8 @@ export function OrderMonitorTab() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
