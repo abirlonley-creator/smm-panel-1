@@ -1040,10 +1040,10 @@ export default function EngagementPage() {
                       </div>
                       <div>
                         <div className="text-sm font-bold text-[#111413]">
-                          Enter Your Views ({platform})
+                          Views ({platform})
                         </div>
                         <div className="text-[11px] text-[#5B625F]">
-                          Any amount from 500 to 1,000,000 — likes, shares, reposts &amp; intervals auto-calculate.
+                          500 – 1,000,000 • Auto-scaled signals
                         </div>
                       </div>
                     </div>
@@ -1077,10 +1077,7 @@ export default function EngagementPage() {
                 {/* Compact Quick-Pick Tier Pills */}
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F]">
-                    Quick Presets
-                  </span>
-                  <span className="text-[11px] text-[#5B625F]">
-                    Optional shortcuts
+                    Presets
                   </span>
                 </div>
 
@@ -1121,6 +1118,7 @@ export default function EngagementPage() {
                 <div className="pt-2 space-y-2.5">
                   <MetricScheduleCard
                     title="Views"
+                    icon={<Eye className="w-4 h-4" />}
                     badge="BASE"
                     quantity={effectivePackage.views_total || effectivePackage.base_views || 2000}
                     enabled={true}
@@ -1130,23 +1128,25 @@ export default function EngagementPage() {
                       const num = Number(customViewsText);
                       handleCustomViewsChange(Number.isFinite(num) && num >= 500 ? num : 500, true);
                     }}
-                    minLabel="Min: 500 • Max: 1,000,000"
+                    minLabel="500 – 1M"
                     runs={metricRuns.views}
                     startTime={computedStartTime}
                   />
 
                   <MetricScheduleCard
                     title="Likes"
+                    icon={<Heart className="w-4 h-4" />}
                     quantity={effectivePackage.likes ?? 0}
                     enabled={addOnLikes}
                     onToggle={() => setAddOnLikes(!addOnLikes)}
-                    minLabel="Min: 10 • Auto-scaled"
+                    minLabel="Auto-scaled"
                     runs={metricRuns.likes}
                     startTime={computedStartTime}
                   />
 
                   <MetricScheduleCard
                     title="Saves"
+                    icon={<Bookmark className="w-4 h-4" />}
                     quantity={
                       addOnSaves
                         ? (effectivePackage.saves ?? 0)
@@ -1154,7 +1154,7 @@ export default function EngagementPage() {
                     }
                     enabled={addOnSaves}
                     onToggle={() => setAddOnSaves(!addOnSaves)}
-                    minLabel="Synced to peak view batches"
+                    minLabel="Peak waves"
                     runs={metricRuns.saves}
                     startTime={computedStartTime}
                   />
@@ -1163,6 +1163,7 @@ export default function EngagementPage() {
                     <>
                       <MetricScheduleCard
                         title="Shares"
+                        icon={<Share2 className="w-4 h-4" />}
                         quantity={
                           addOnShares
                             ? (effectivePackage.shares ?? 0)
@@ -1170,7 +1171,7 @@ export default function EngagementPage() {
                         }
                         enabled={addOnShares}
                         onToggle={() => setAddOnShares(!addOnShares)}
-                        minLabel="5K+ • Only on liked batches"
+                        minLabel="5K+ • Liked waves"
                         runs={metricRuns.shares}
                         startTime={computedStartTime}
                       />
@@ -1178,6 +1179,7 @@ export default function EngagementPage() {
                       {platform === "TikTok" && (
                         <MetricScheduleCard
                           title="Reposts"
+                          icon={<Repeat className="w-4 h-4" />}
                           quantity={
                             addOnReposts
                               ? (effectivePackage.reposts ?? 0)
@@ -1185,7 +1187,7 @@ export default function EngagementPage() {
                           }
                           enabled={addOnReposts}
                           onToggle={() => setAddOnReposts(!addOnReposts)}
-                          minLabel="5K+ • Only on liked batches"
+                          minLabel="5K+ • Liked waves"
                           runs={metricRuns.reposts}
                           startTime={computedStartTime}
                         />
@@ -1195,10 +1197,11 @@ export default function EngagementPage() {
 
                   <MetricScheduleCard
                     title="Comments"
+                    icon={<MessageSquare className="w-4 h-4" />}
                     quantity={commentsCount}
                     enabled={addOnComments}
                     onToggle={() => setAddOnComments(!addOnComments)}
-                    minLabel="Min: 1 • Max: 200"
+                    minLabel="1 – 200"
                     runs={metricRuns.comments}
                     startTime={computedStartTime}
                   >
@@ -1277,7 +1280,7 @@ export default function EngagementPage() {
                       />
 
                       <p className="text-[11px] text-[#5B625F]">
-                        Each line is 1 comment and scheduled organically across runs.
+                        1 line = 1 comment
                       </p>
                     </div>
                   </MetricScheduleCard>

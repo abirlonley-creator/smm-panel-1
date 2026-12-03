@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, List } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, Flag, Layers, List } from "lucide-react";
 
 interface MetricRunItem {
   minuteOffset: number;
@@ -11,6 +11,7 @@ interface MetricRunItem {
 
 interface MetricScheduleCardProps {
   title: string;
+  icon?: React.ReactNode;
   badge?: string;
   quantity: number;
   enabled: boolean;
@@ -46,6 +47,7 @@ function formatFinishParts(start: Date, minuteOffset: number): { date: string; t
 
 export function MetricScheduleCard({
   title,
+  icon,
   badge,
   quantity,
   enabled,
@@ -84,20 +86,27 @@ export function MetricScheduleCard({
 
   return (
     <div className="rounded-2xl bg-white border border-[#E4E0D3] overflow-hidden transition-colors">
-      {/* Top Row: Title + Quantity + Switch */}
-      <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-[#111413]">{title}</span>
-            {badge && (
-              <span className="px-2 py-0.5 rounded-full bg-[#111413] text-[#D4F04F] text-[10px] font-bold uppercase tracking-wide">
-                {badge}
-              </span>
+      {/* Top Row: Icon + Title + Quantity + Switch */}
+      <div className="px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {icon && (
+            <div className="w-8 h-8 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413] flex items-center justify-center shrink-0">
+              {icon}
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-[#111413]">{title}</span>
+              {badge && (
+                <span className="px-2 py-0.5 rounded-full bg-[#111413] text-[#D4F04F] text-[10px] font-bold uppercase tracking-wide">
+                  {badge}
+                </span>
+              )}
+            </div>
+            {minLabel && (
+              <div className="text-[11px] text-[#5B625F]">{minLabel}</div>
             )}
           </div>
-          {minLabel && (
-            <div className="text-[11px] text-[#5B625F] mt-0.5">{minLabel}</div>
-          )}
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
@@ -152,13 +161,18 @@ export function MetricScheduleCard({
             onClick={() => setOpen(!open)}
             className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-[#111413] hover:bg-[#F3F0E6] transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-2">
-              <List className="w-3.5 h-3.5 text-[#5B625F]" />
-              <span>
-                View {stats.count} {stats.count === 1 ? "Run" : "Runs"}
+            <span className="flex items-center gap-3 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111413]">
+                <List className="w-3.5 h-3.5 text-[#5B625F]" />
+                {stats.count} {stats.count === 1 ? "Run" : "Runs"}
               </span>
-              <span className="text-[11px] font-normal text-[#5B625F]">
-                • {stats.avgInterval} avg • finishes {stats.finish.date} {stats.finish.time}
+              <span className="inline-flex items-center gap-1 text-[#5B625F]">
+                <Clock className="w-3 h-3" />
+                {stats.avgInterval}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#5B625F] hidden sm:inline-flex">
+                <Flag className="w-3 h-3" />
+                {stats.finish.date} {stats.finish.time}
               </span>
             </span>
             {open ? (
@@ -173,23 +187,26 @@ export function MetricScheduleCard({
               {/* 3-box summary */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2.5 rounded-xl bg-white border border-[#E4E0D3] text-center">
+                  <Layers className="w-3.5 h-3.5 text-[#5B625F] mx-auto mb-1" />
                   <div className="text-sm font-extrabold text-[#111413] tabular-nums">
                     {stats.count}
                   </div>
-                  <div className="text-[10px] text-[#5B625F] font-medium">runs</div>
+                  <div className="text-[10px] text-[#5B625F] font-medium">Runs</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white border border-[#E4E0D3] text-center">
+                  <Clock className="w-3.5 h-3.5 text-[#5B625F] mx-auto mb-1" />
                   <div className="text-sm font-extrabold text-[#111413] tabular-nums">
                     {stats.avgInterval}
                   </div>
-                  <div className="text-[10px] text-[#5B625F] font-medium">interval</div>
+                  <div className="text-[10px] text-[#5B625F] font-medium">Interval</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white border border-[#E4E0D3] text-center">
+                  <Flag className="w-3.5 h-3.5 text-[#5B625F] mx-auto mb-1" />
                   <div className="text-xs font-extrabold text-[#111413] tabular-nums leading-tight">
                     {stats.finish.date}
                     <div className="text-[10px] font-bold">{stats.finish.time}</div>
                   </div>
-                  <div className="text-[10px] text-[#5B625F] font-medium">finish</div>
+                  <div className="text-[10px] text-[#5B625F] font-medium">Finish</div>
                 </div>
               </div>
 
