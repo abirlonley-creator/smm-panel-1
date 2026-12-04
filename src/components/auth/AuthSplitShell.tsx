@@ -773,7 +773,8 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
             </form>
 
             {/* Bottom Account Mode Switcher */}
-            <div className="mt-5 text-center text-[11px] text-[#5B625F]">
+            <div className="mt-5 text-center text-[11px] text-[#5B625F] space-y-2">
+              <div>
               {authMode === "signin" ? (
                 <>
                   Don&apos;t have an account?{" "}
@@ -815,6 +816,18 @@ export function AuthSplitShell({ initialMode }: AuthSplitShellProps) {
                   </Link>
                 </>
               )}
+              </div>
+              <p className="text-[10px] text-[#5B625F]/80">
+                By continuing, you agree to our{" "}
+                <Link href="/terms" className="underline hover:text-[#111413]">
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="underline hover:text-[#111413]">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
             </div>
           </div>
 
