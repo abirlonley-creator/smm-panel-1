@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Clock, Flag, Layers, List } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, Clock, Flag, Layers, List } from "lucide-react";
 
 interface MetricRunItem {
   minuteOffset: number;
@@ -23,6 +24,7 @@ interface MetricScheduleCardProps {
   runs: MetricRunItem[];
   startTime: Date;
   minLabel?: string;
+  accentClass?: string;
   children?: React.ReactNode;
 }
 
@@ -59,6 +61,7 @@ export function MetricScheduleCard({
   runs,
   startTime,
   minLabel,
+  accentClass,
   children,
 }: MetricScheduleCardProps) {
   const [open, setOpen] = useState(false);
@@ -85,12 +88,24 @@ export function MetricScheduleCard({
   }, [runs, startTime]);
 
   return (
-    <div className="rounded-2xl bg-white border border-[#E4E0D3] overflow-hidden transition-colors">
+    <div
+      className={`rounded-2xl border overflow-hidden transition-all duration-150 ${
+        enabled
+          ? "bg-white border-[#E4E0D3] hover:border-[#111413]/25 shadow-[0_1px_2px_rgba(17,20,19,0.03)]"
+          : "bg-[#FAF9F5]/70 border-[#E4E0D3]/80 opacity-80"
+      }`}
+    >
       {/* Top Row: Icon + Title + Quantity + Switch */}
       <div className="px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           {icon && (
-            <div className="w-8 h-8 rounded-xl bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413] flex items-center justify-center shrink-0">
+            <div
+              className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                enabled
+                  ? accentClass || "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413]"
+                  : "bg-[#F3F1EA] border-[#E4E0D3] text-[#5B625F]"
+              }`}
+            >
               {icon}
             </div>
           )}
@@ -132,15 +147,15 @@ export function MetricScheduleCard({
               aria-checked={enabled}
               disabled={toggleDisabled}
               onClick={onToggle}
-              className={`w-11 h-6 rounded-full transition-colors p-0.5 cursor-pointer disabled:opacity-40 ${
-                enabled ? "bg-[#111413]" : "bg-[#E4E0D3]"
+              className={`w-11 h-6 rounded-full transition-colors duration-150 p-0.5 cursor-pointer disabled:opacity-40 flex items-center ${
+                enabled ? "bg-[#111413] justify-end" : "bg-[#E4E0D3] justify-start"
               }`}
             >
-              <div
-                className={`w-5 h-5 rounded-full transition-transform ${
-                  enabled
-                    ? "translate-x-5 bg-[#D4F04F]"
-                    : "translate-x-0 bg-white"
+              <motion.div
+                layout
+                transition={{ type: "spring", stiffness: 520, damping: 32 }}
+                className={`w-5 h-5 rounded-full shadow-xs ${
+                  enabled ? "bg-[#D4F04F]" : "bg-white"
                 }`}
               />
             </button>
@@ -175,15 +190,22 @@ export function MetricScheduleCard({
                 {stats.finish.date} {stats.finish.time}
               </span>
             </span>
-            {open ? (
-              <ChevronUp className="w-4 h-4 text-[#5B625F]" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-[#5B625F]" />
-            )}
+            <ChevronDown
+              className={`w-4 h-4 text-[#5B625F] transition-transform duration-200 ${
+                open ? "rotate-180 text-[#111413]" : ""
+              }`}
+            />
           </button>
 
-          {open && (
-            <div className="px-4 pb-4 pt-2 space-y-3 border-t border-[#E4E0D3]/70">
+          <AnimatePresence initial={false}>
+            {open && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                className="px-4 pb-4 pt-2 space-y-3 border-t border-[#E4E0D3]/70"
+              >
               {/* 3-box summary */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2.5 rounded-xl bg-white border border-[#E4E0D3] text-center">
@@ -234,8 +256,9 @@ export function MetricScheduleCard({
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
     </div>

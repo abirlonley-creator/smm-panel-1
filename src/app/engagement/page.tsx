@@ -1002,29 +1002,24 @@ export default function EngagementPage() {
 
               {/* Clean 5-Tier Package Grid */}
               <div className="space-y-2">
-                {/* 1st Priority: Custom Any-Amount Views Input (TikTok & Instagram) */}
-                <div
-                  className={`p-4 rounded-2xl border transition-colors space-y-3 ${useCustomViews
-                      ? "bg-[#FAF9F5] border-2 border-[#111413]"
-                      : "bg-white border-[#E4E0D3]"
-                    }`}
-                >
+                {/* 1st Priority: Dark-Ink Views Hero Card with Quick-Bump Chips */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#111413] text-white space-y-3.5 shadow-sm">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${useCustomViews
-                            ? "bg-[#111413] text-[#D4F04F]"
-                            : "bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]"
-                          }`}
-                      >
-                        <Eye className="w-4 h-4" />
+                      <div className="w-10 h-10 rounded-xl bg-[#D4F04F] text-[#111413] flex items-center justify-center shrink-0">
+                        <Eye className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-[#111413]">
-                          Views ({platform})
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-white">
+                            Views ({platform})
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white/10 text-[#D4F04F] text-[10px] font-bold">
+                            {plan.rows.length} batches • {plan.durationLabel}
+                          </span>
                         </div>
-                        <div className="text-[11px] text-[#5B625F]">
-                          500 – 1,000,000 • Auto-scaled signals
+                        <div className="text-[11px] text-white/60 mt-0.5">
+                          500 – 1,000,000 • Signals auto-scale to views
                         </div>
                       </div>
                     </div>
@@ -1041,8 +1036,27 @@ export default function EngagementPage() {
                           const num = Number(customViewsText);
                           handleCustomViewsChange(Number.isFinite(num) && num >= 500 ? num : 500, true);
                         }}
-                        className="w-40 px-3.5 py-2.5 rounded-xl border border-[#E4E0D3] bg-white text-base font-extrabold text-[#111413] tabular-nums outline-none focus:border-[#111413]"
+                        className="w-36 sm:w-40 px-3.5 py-2.5 rounded-xl border border-white/15 bg-white/10 focus:bg-white focus:text-[#111413] text-base font-extrabold text-[#D4F04F] tabular-nums outline-none transition-colors"
                       />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
+                    <span className="text-[11px] text-white/55 font-medium">Quick add</span>
+                    <div className="flex items-center gap-1.5">
+                      {[1000, 5000, 10000, 25000].map((bump) => (
+                        <button
+                          key={bump}
+                          type="button"
+                          onClick={() => {
+                            const base = Number(customViewsText) || 0;
+                            handleCustomViewsChange(base + bump, true);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#D4F04F] hover:text-[#111413] text-[11px] font-bold text-white/90 tabular-nums transition-colors duration-150 active:scale-95 cursor-pointer"
+                        >
+                          +{bump >= 1000 ? `${bump / 1000}K` : bump}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -1057,6 +1071,7 @@ export default function EngagementPage() {
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {packagesList.map((pkg) => {
                     const isSelected = !useCustomViews && currentPackage.id === pkg.id;
+                    const meta = getPresetVisuals(pkg);
                     return (
                       <button
                         key={pkg.id}
@@ -1065,16 +1080,24 @@ export default function EngagementPage() {
                           handleSelectPackage(pkg.id);
                           setCustomViewsText(String(pkg.views_total ?? 2000));
                         }}
-                        className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer active:scale-[0.98] ${isSelected
-                            ? "bg-[#111413] border-[#111413] text-white"
+                        className={`relative px-2.5 py-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.97] hover:-translate-y-0.5 ${isSelected
+                            ? "bg-[#111413] border-[#111413] text-white shadow-sm"
                             : "bg-white border-[#E4E0D3] hover:border-[#111413]/40 text-[#111413]"
                           }`}
                       >
-                        <div className="text-xs font-extrabold tabular-nums leading-tight">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className={`text-[9px] font-bold uppercase tracking-wider ${isSelected ? "text-[#D4F04F]" : "text-[#5B625F]"}`}>
+                            {meta.shortTitle}
+                          </span>
+                          {meta.isPopular && (
+                            <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-[#D4F04F]" : "bg-[#5E8C1F]"}`} />
+                          )}
+                        </div>
+                        <div className="text-xs font-extrabold tabular-nums leading-tight mt-0.5">
                           {(pkg.views_total ?? 0).toLocaleString()}
                         </div>
                         <div
-                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${isSelected ? "text-[#D4F04F]" : "text-[#5B625F]"
+                          className={`text-[10px] font-semibold tabular-nums mt-0.5 ${isSelected ? "text-white/80" : "text-[#5B625F]"
                             }`}
                         >
                           ₹{(pkg.price_inr ?? 0).toFixed(2)}
@@ -1090,16 +1113,11 @@ export default function EngagementPage() {
                 <MetricScheduleCard
                   title="Views"
                   icon={<Eye className="w-4 h-4" />}
+                  accentClass="bg-emerald-50 border-emerald-200 text-emerald-700"
                   badge="BASE"
                   quantity={effectivePackage.views_total || effectivePackage.base_views || 2000}
                   enabled={true}
-                  editableValue={customViewsText}
-                  onEditableChange={handleCustomViewsTextChange}
-                  onEditableBlur={() => {
-                    const num = Number(customViewsText);
-                    handleCustomViewsChange(Number.isFinite(num) && num >= 500 ? num : 500, true);
-                  }}
-                  minLabel="500 – 1M"
+                  minLabel="500 – 1M • Scheduled delivery"
                   runs={metricRuns.views}
                   startTime={computedStartTime}
                 />
@@ -1107,6 +1125,7 @@ export default function EngagementPage() {
                 <MetricScheduleCard
                   title="Likes"
                   icon={<Heart className="w-4 h-4" />}
+                  accentClass="bg-rose-50 border-rose-200 text-rose-600"
                   quantity={effectivePackage.likes ?? 0}
                   enabled={addOnLikes}
                   onToggle={() => setAddOnLikes(!addOnLikes)}
@@ -1118,6 +1137,7 @@ export default function EngagementPage() {
                 <MetricScheduleCard
                   title="Saves"
                   icon={<Bookmark className="w-4 h-4" />}
+                  accentClass="bg-amber-50 border-amber-200 text-amber-600"
                   quantity={
                     addOnSaves
                       ? (effectivePackage.saves ?? 0)
@@ -1135,6 +1155,7 @@ export default function EngagementPage() {
                     <MetricScheduleCard
                       title="Shares"
                       icon={<Share2 className="w-4 h-4" />}
+                      accentClass="bg-sky-50 border-sky-200 text-sky-600"
                       quantity={
                         addOnShares
                           ? (effectivePackage.shares ?? 0)
@@ -1151,6 +1172,7 @@ export default function EngagementPage() {
                       <MetricScheduleCard
                         title="Reposts"
                         icon={<Repeat className="w-4 h-4" />}
+                        accentClass="bg-indigo-50 border-indigo-200 text-indigo-600"
                         quantity={
                           addOnReposts
                             ? (effectivePackage.reposts ?? 0)
@@ -1169,6 +1191,7 @@ export default function EngagementPage() {
                 <MetricScheduleCard
                   title="Comments"
                   icon={<MessageSquare className="w-4 h-4" />}
+                  accentClass="bg-violet-50 border-violet-200 text-violet-600"
                   quantity={Math.max(platform === "Instagram" ? 1 : 5, commentsCount)}
                   enabled={addOnComments}
                   onToggle={() => {
@@ -1568,9 +1591,15 @@ export default function EngagementPage() {
                 )}
                 <div className="flex items-baseline justify-between pt-2 border-t border-[#E4E0D3]">
                   <span className="text-sm font-bold text-[#111413]">Total</span>
-                  <span className="text-2xl font-black text-[#111413] tabular-nums tracking-tight">
+                  <motion.span
+                    key={totalCampaignPriceInr.toFixed(2)}
+                    initial={{ opacity: 0.6, y: -3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                    className="text-2xl font-black text-[#111413] tabular-nums tracking-tight"
+                  >
                     ₹{totalCampaignPriceInr.toFixed(2)}
-                  </span>
+                  </motion.span>
                 </div>
               </div>
 
