@@ -232,10 +232,10 @@ export default function AdminPage() {
       const sId = (tiktokConfig as any)?.[tKey]?.serviceId;
       if (pId && sId && providerServicesMap[`${pId}:${sId}`]) {
         const mapped = providerServicesMap[`${pId}:${sId}`];
-        if (mapped > 0 && mapped <= 50) orig = mapped;
+        if (mapped > 0) orig = mapped;
       }
       const defaultOrig = metric === "views" ? 2.23 : metric === "likes" ? 0.88 : metric === "saves" ? 0.22 : metric === "shares" ? 0.22 : 5.00;
-      if (orig > 50 || orig <= 0) orig = defaultOrig;
+      if (orig <= 0 || !Number.isFinite(orig)) orig = defaultOrig;
 
       if (isVip) {
         if (tiktokConfig?.tiktokZeroProfitVip ?? true) return { rate: orig, profit: 0, margin: 0, isZero: true, orig };
@@ -255,10 +255,10 @@ export default function AdminPage() {
       const sId = (tiktokConfig as any)?.[igKey]?.serviceId;
       if (pId && sId && providerServicesMap[`${pId}:${sId}`]) {
         const mapped = providerServicesMap[`${pId}:${sId}`];
-        if (mapped > 0 && mapped <= 50) orig = mapped;
+        if (mapped > 0) orig = mapped;
       }
       const defaultOrig = metric === "views" ? 0.84 : metric === "likes" ? 1.10 : metric === "saves" ? 1.45 : metric === "shares" ? 1.50 : metric === "reposts" ? 0.22 : 5.00;
-      if (orig > 50 || orig <= 0) orig = defaultOrig;
+      if (orig <= 0 || !Number.isFinite(orig)) orig = defaultOrig;
 
       if (isVip) {
         if (tiktokConfig?.instagramZeroProfitVip ?? true) return { rate: orig, profit: 0, margin: 0, isZero: true, orig };
