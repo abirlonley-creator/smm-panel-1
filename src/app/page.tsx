@@ -741,9 +741,17 @@ export default function LandingPage() {
                   aria-hidden="true"
                   className="w-4 h-4"
                 />
-                <span>© 2026 AuraSMM. Minimalist Panel & Growth Planner.</span>
+                <span>© 2026 AuraSmm. Minimalist Panel & Growth Planner.</span>
               </div>
-              <span>Mathematical organic pacing • TikTok · Instagram · YouTube · X</span>
+              <div className="flex flex-wrap items-center gap-4">
+                <Link href="/privacy" className="text-white hover:text-[#D4F04F] underline">
+                  Privacy Policy
+                </Link>
+                <Link href="/terms" className="text-white hover:text-[#D4F04F] underline">
+                  Terms of Service
+                </Link>
+                <span>Mathematical organic pacing • TikTok · Instagram · YouTube · X</span>
+              </div>
             </div>
           </div>
         </footer>
