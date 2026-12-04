@@ -54,6 +54,8 @@ export function middleware(request: NextRequest) {
     pathname.startsWith("/whop-logo.png") ||
     pathname.startsWith("/fonts") ||
     pathname === "/manifest.json" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
     pathname.endsWith(".png") ||
     pathname.endsWith(".jpg") ||
     pathname.endsWith(".jpeg") ||

@@ -17,6 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isLandingPage = pathname === "/";
   const isApiDocsPage = pathname === "/api-docs";
   const isMaintenancePage = pathname === "/maintenance";
+  const isLegalPage = pathname === "/privacy" || pathname === "/terms";
 
   const [underMaintenance, setUnderMaintenance] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -31,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Check if logged-in user still needs to provide their real Telegram username (e.g. Google Sign-In)
   useEffect(() => {
-    if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage) return;
+    if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage || isLegalPage) return;
     let active = true;
     fetch("/api/auth/session", { cache: "no-store" })
       .then((r) => r.json())
@@ -60,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [pathname, isLoginPage, isSignupPage, isLandingPage, isApiDocsPage, isMaintenancePage]);
+  }, [pathname, isLoginPage, isSignupPage, isLandingPage, isApiDocsPage, isMaintenancePage, isLegalPage]);
 
   function handleSkipTelegram() {
     setSkippedTelegram(true);
@@ -119,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Monitor maintenance and admin status (visibility-aware, 60s interval, skipped on public pages)
   useEffect(() => {
-    if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage) return;
+    if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isLegalPage) return;
     let active = true;
 
     async function checkMaintenance() {
@@ -154,9 +155,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [isLoginPage, isSignupPage, isLandingPage, isApiDocsPage]);
+  }, [isLoginPage, isSignupPage, isLandingPage, isApiDocsPage, isLegalPage]);
 
-  if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage) {
+  if (isLoginPage || isSignupPage || isLandingPage || isApiDocsPage || isMaintenancePage || isLegalPage) {
     return <>{children}</>;
   }
 
