@@ -34,6 +34,11 @@ import {
   X,
   Sparkles,
   Minus,
+  Sun,
+  Moon,
+  SlidersHorizontal,
+  TrendingUp,
+  Activity,
 } from "lucide-react";
 import { AdminOutOfBalanceBanner } from "@/components/AdminOutOfBalanceBanner";
 import { LiveOrganicGrowthPreview } from "@/components/engagement/LiveOrganicGrowthPreview";
@@ -43,6 +48,7 @@ import {
   buildDynamicPackageConfig,
   PackageConfig,
   DeterministicPlan,
+  DeliveryControls,
   DEFAULT_PROVIDER_MINIMUMS,
   DEFAULT_INSTAGRAM_PROVIDER_MINIMUMS,
   DEFAULT_TIKTOK_CONFIG,
@@ -215,6 +221,18 @@ export default function EngagementPage() {
     return d.toISOString().split("T")[0];
   });
   const [scheduledTime, setScheduledTime] = useState<string>("12:00");
+
+  // Techy Delivery Curve & Peak Hours Controls
+  const [dayNightMode, setDayNightMode] = useState<"circadian" | "night_owl" | "flat_24_7">("circadian");
+  const [peakWindow, setPeakWindow] = useState<"auto" | "morning" | "afternoon" | "evening">("auto");
+  const [curveStyle, setCurveStyle] = useState<"organic" | "steady" | "front_loaded" | "viral_surge">("organic");
+  const [nightThrottlePct, setNightThrottlePct] = useState<number>(45);
+  const [showPacingStudio, setShowPacingStudio] = useState<boolean>(true);
+
+  const deliveryControls: DeliveryControls = useMemo(
+    () => ({ dayNightMode, peakWindow, curveStyle, nightThrottlePct }),
+    [dayNightMode, peakWindow, curveStyle, nightThrottlePct]
+  );
 
   // Pattern seed
   const [patternSeed, setPatternSeed] = useState<string>(
@@ -466,6 +484,7 @@ export default function EngagementPage() {
       startDate: computedStartTime,
       userCommentLines: customCommentsLines,
       commentsMode: "USER_ONLY",
+      deliveryControls,
     });
   }, [
     effectivePackage,
@@ -475,6 +494,7 @@ export default function EngagementPage() {
     currentProviderMinimums,
     computedStartTime,
     customCommentsLines,
+    deliveryControls,
   ]);
 
   // Exact price breakdown
@@ -1632,6 +1652,193 @@ export default function EngagementPage() {
                     </div>
                   ))}
               </div>
+            </section>
+
+            {/* TECHY DELIVERY CURVE & PEAK HOURS STUDIO */}
+            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#111413] text-[#D4F04F] flex items-center justify-center shrink-0">
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-[#111413]">
+                        Delivery Curve &amp; Peak Hours Studio
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full bg-[#EAF0D7] text-[#5E8C1F] text-[10px] font-bold uppercase tracking-wide">
+                        Live Math
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#5B625F]">
+                      Fine-tune Day/Night pacing, peak hours, and curve shape in real time
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPacingStudio((v) => !v)}
+                  className="px-3 py-1.5 rounded-xl border border-[#E4E0D3] bg-[#FAF9F5] hover:bg-[#F3F0E6] text-[11px] font-bold text-[#111413] cursor-pointer transition-colors"
+                >
+                  {showPacingStudio ? "Hide" : "Customize"}
+                </button>
+              </div>
+
+              <AnimatePresence initial={false}>
+                {showPacingStudio && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18, ease: EASE_OUT }}
+                    className="space-y-4 pt-3 border-t border-[#E4E0D3]"
+                  >
+                    {/* 1. Day / Night Mode */}
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F] flex items-center gap-1.5">
+                        <Sun className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Day / Night Pacing</span>
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: "circadian", label: "Circadian", sub: "Active day, slow night", icon: Sun },
+                          { id: "night_owl", label: "Night Owl", sub: "Late-night boost", icon: Moon },
+                          { id: "flat_24_7", label: "24/7 Flat", sub: "No day/night dip", icon: Activity },
+                        ].map((opt) => {
+                          const active = dayNightMode === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setDayNightMode(opt.id as any)}
+                              className={`p-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.98] ${
+                                active
+                                  ? "bg-[#111413] border-[#111413] text-white shadow-xs"
+                                  : "bg-[#FAF9F5] border-[#E4E0D3] hover:border-[#111413]/30 text-[#111413]"
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 text-xs font-bold">
+                                <opt.icon className={`w-3.5 h-3.5 ${active ? "text-[#D4F04F]" : "text-[#5B625F]"}`} />
+                                <span>{opt.label}</span>
+                              </div>
+                              <div className={`text-[10px] mt-0.5 ${active ? "text-white/65" : "text-[#5B625F]"}`}>
+                                {opt.sub}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 2. Peak Hours Window + Curve Shape */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F] flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-[#5E8C1F]" />
+                          <span>Peak Hours (BD)</span>
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[
+                            { id: "auto", label: "Auto Peak" },
+                            { id: "morning", label: "Morning 9–1" },
+                            { id: "afternoon", label: "Afternoon 2–6" },
+                            { id: "evening", label: "Evening 7–11" },
+                          ].map((pw) => {
+                            const active = peakWindow === pw.id;
+                            return (
+                              <button
+                                key={pw.id}
+                                type="button"
+                                disabled={dayNightMode === "flat_24_7"}
+                                onClick={() => setPeakWindow(pw.id as any)}
+                                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                  active
+                                    ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                                    : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/30"
+                                }`}
+                              >
+                                {pw.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F] flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 text-[#5E8C1F]" />
+                          <span>Curve Shape</span>
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[
+                            { id: "organic", label: "Organic S-Curve" },
+                            { id: "steady", label: "Steady Linear" },
+                            { id: "front_loaded", label: "Front-Loaded" },
+                            { id: "viral_surge", label: "Viral Surge" },
+                          ].map((cs) => {
+                            const active = curveStyle === cs.id;
+                            return (
+                              <button
+                                key={cs.id}
+                                type="button"
+                                onClick={() => setCurveStyle(cs.id as any)}
+                                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer ${
+                                  active
+                                    ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                                    : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/30"
+                                }`}
+                              >
+                                {cs.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Night-Time Throttle Slider */}
+                    <div className="p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#111413]">
+                          Off-Peak / Night Throttle
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-[#111413] text-[#D4F04F] text-[10px] font-bold tabular-nums">
+                            {dayNightMode === "flat_24_7" ? "0% (Disabled)" : `-${nightThrottlePct}% dip`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDayNightMode("circadian");
+                              setPeakWindow("auto");
+                              setCurveStyle("organic");
+                              setNightThrottlePct(45);
+                            }}
+                            className="text-[10px] font-bold text-[#5B625F] hover:text-[#111413] underline cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={80}
+                        step={5}
+                        disabled={dayNightMode === "flat_24_7"}
+                        value={nightThrottlePct}
+                        onChange={(e) => setNightThrottlePct(Number(e.target.value))}
+                        className="w-full accent-[#111413] cursor-pointer disabled:opacity-40"
+                      />
+                      <div className="flex justify-between text-[10px] text-[#5B625F] font-medium">
+                        <span>0% (Full speed at night)</span>
+                        <span>45% (Natural)</span>
+                        <span>80% (Sleepy night)</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </section>
 
             {/* STEP 3: LIVE GROWTH CURVE PREVIEW */}

@@ -537,32 +537,70 @@ export function rateAt(
   }
 }
 
+export interface DeliveryControls {
+  dayNightMode?: "circadian" | "night_owl" | "flat_24_7";
+  peakWindow?: "auto" | "morning" | "afternoon" | "evening";
+  curveStyle?: "organic" | "steady" | "front_loaded" | "viral_surge";
+  nightThrottlePct?: number;
+}
+
 // Pointwise modulation helper (Review Round 9 Item 1)
 export function computeModulationPoint(
   t: number,
   waves: Array<{ depth: number; width: number; centre: number }>,
   tickHour: number,
-  disableDiurnal = false
+  disableDiurnal = false,
+  deliveryControls?: DeliveryControls
 ): number {
   let waveSum = 0;
   for (let w = 0; w < waves.length; w++) {
     const diff = (t - waves[w].centre) / waves[w].width;
     waveSum += waves[w].depth * Math.exp(-(diff * diff));
   }
+  const dayNightMode = deliveryControls?.dayNightMode || (disableDiurnal ? "flat_24_7" : "circadian");
+  const peakWindow = deliveryControls?.peakWindow || "auto";
+  const throttleScale = Math.max(0, Math.min(80, deliveryControls?.nightThrottlePct ?? 45)) / 45;
+
   let diurnal = 0;
-  if (!disableDiurnal) {
-    diurnal = 0.15 * Math.sin((2.0 * Math.PI * (tickHour - 14.0)) / 24.0);
-    // Smooth circadian night-dip (2:00 AM - 6:30 AM BD) + gentle evening lift (7:00 PM - 11:30 PM)
-    if (tickHour >= 2.0 && tickHour <= 6.5) {
-      const nightPhase = (tickHour - 2.0) / 4.5; // 0..1
-      diurnal -= 0.25 * Math.sin(Math.PI * nightPhase);
-    } else if (tickHour >= 19.0 && tickHour <= 23.5) {
-      const evePhase = (tickHour - 19.0) / 4.5;
-      diurnal += 0.10 * Math.sin(Math.PI * evePhase);
+  if (dayNightMode !== "flat_24_7") {
+    const peakCenter =
+      dayNightMode === "night_owl"
+        ? 23.0
+        : peakWindow === "morning"
+          ? 11.0
+          : peakWindow === "afternoon"
+            ? 15.5
+            : peakWindow === "evening"
+              ? 21.0
+              : 14.0;
+    diurnal = 0.16 * Math.sin((2.0 * Math.PI * (tickHour - (peakCenter - 6.0))) / 24.0);
+
+    if (dayNightMode === "night_owl") {
+      // Boost late night (10 PM - 3 AM) and dip daytime (6 AM - 12 PM)
+      if (tickHour >= 22.0 || tickHour <= 3.0) {
+        diurnal += 0.18;
+      } else if (tickHour >= 6.0 && tickHour <= 12.0) {
+        const dayPhase = (tickHour - 6.0) / 6.0;
+        diurnal -= 0.22 * throttleScale * Math.sin(Math.PI * dayPhase);
+      }
+    } else {
+      // Circadian night-dip (2:00 AM - 6:30 AM) + user-selected peak boost
+      if (tickHour >= 2.0 && tickHour <= 6.5) {
+        const nightPhase = (tickHour - 2.0) / 4.5;
+        diurnal -= 0.25 * throttleScale * Math.sin(Math.PI * nightPhase);
+      }
+      if (peakWindow === "morning" && tickHour >= 9.0 && tickHour <= 13.0) {
+        diurnal += 0.18 * Math.sin((Math.PI * (tickHour - 9.0)) / 4.0);
+      } else if (peakWindow === "afternoon" && tickHour >= 14.0 && tickHour <= 18.0) {
+        diurnal += 0.18 * Math.sin((Math.PI * (tickHour - 14.0)) / 4.0);
+      } else if ((peakWindow === "evening" || peakWindow === "auto") && tickHour >= 19.0 && tickHour <= 23.5) {
+        const boost = peakWindow === "evening" ? 0.20 : 0.10;
+        diurnal += boost * Math.sin((Math.PI * (tickHour - 19.0)) / 4.5);
+      }
     }
   }
   let m_t = 1.0 - waveSum + diurnal;
-  m_t = Math.max(0.4, m_t);
+  m_t = Math.max(0.28, m_t);
   if (t >= 0.92) {
     m_t *= 1.0 - 0.3 * smoothstep(0.92, 1.0, t);
   }
@@ -579,7 +617,8 @@ export function computeTargetCurve(
   viewsTotal: number,
   rng: Mulberry32,
   bdStartHour: number,
-  disableDiurnal = false
+  disableDiurnal = false,
+  deliveryControls?: DeliveryControls
 ): Float64Array {
   const numWaves = rng.choice([2, 3, 4]);
   const waves: Array<{ depth: number; width: number; centre: number }> = [];
@@ -591,13 +630,21 @@ export function computeTargetCurve(
     });
   }
 
+  const curveStyle = deliveryControls?.curveStyle || "organic";
   const rawRates = new Float64Array(T + 1);
   for (let tick = 0; tick <= T; tick++) {
     const t = tick / T;
-    const g_t = 0.18 + 2.46 * (t * t);
+    let g_t = 0.18 + 2.46 * (t * t);
+    if (curveStyle === "steady") {
+      g_t = 0.90 + 0.25 * t;
+    } else if (curveStyle === "front_loaded") {
+      g_t = 1.75 - 1.15 * t + 0.35 * (1 - t) * (1 - t);
+    } else if (curveStyle === "viral_surge") {
+      g_t = 0.12 + 3.2 * Math.pow(t, 2.5);
+    }
     const tickHour = (bdStartHour + tick * 0.25) % 24.0;
-    const m_t = computeModulationPoint(t, waves, tickHour, disableDiurnal);
-    rawRates[tick] = g_t * m_t;
+    const m_t = computeModulationPoint(t, waves, tickHour, disableDiurnal, deliveryControls);
+    rawRates[tick] = Math.max(0.05, g_t * m_t);
   }
 
   const cumRates = new Float64Array(T + 1);
@@ -2033,6 +2080,7 @@ export interface GeneratePlanOptions {
   commentsMode?: CommentsMode;
   providerMinimums?: ProviderMinimums;
   startDate?: Date;
+  deliveryControls?: DeliveryControls;
   [key: string]: any;
 }
 
@@ -2518,7 +2566,7 @@ export function generatePlan(
     }
 
     // Compute curve & batches
-    const C = computeTargetCurve(T, pushTotal, viewsTotal, rng, bdStartHour);
+    const C = computeTargetCurve(T, pushTotal, viewsTotal, rng, bdStartHour, false, options?.deliveryControls);
     const batches = generateViewsBatches(pushTotal, viewsTotal, T, C, rng, params);
     const fallbackLastTick = batches.length > 0 ? batches[batches.length - 1].tick : T;
     lastValidBatches = {
