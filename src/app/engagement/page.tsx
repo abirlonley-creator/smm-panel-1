@@ -851,6 +851,55 @@ export default function EngagementPage() {
           </div>
         </div>
 
+        {/* HERO BANNER: Organic Full Engagement */}
+        <div className="relative overflow-hidden rounded-3xl bg-[#111413] text-white p-5 sm:p-6 border border-[#222826] shadow-sm">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#D4F04F]/15 blur-3xl"
+          />
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-[#D4F04F] text-[#111413] flex items-center justify-center shrink-0 shadow-xs">
+                <Rocket className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                    Organic Full Engagement
+                  </h1>
+                  <span className="px-2 py-0.5 rounded-full bg-white/10 text-[#D4F04F] text-[10px] font-bold uppercase tracking-wider">
+                    15m Pacing Engine
+                  </span>
+                </div>
+                <p className="text-xs text-white/65 mt-0.5">
+                  One link — every signal scheduled automatically on a natural, view-paced growth curve.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-semibold text-white/90 flex items-center gap-2 tabular-nums">
+                <span className="w-2 h-2 rounded-full bg-[#D4F04F] animate-pulse" />
+                <span>
+                  {[
+                    true,
+                    addOnLikes,
+                    addOnSaves,
+                    (currentPackage.base_views ?? 2000) >= 5000 && addOnShares,
+                    (currentPackage.base_views ?? 2000) >= 5000 && platform === "TikTok" && addOnReposts,
+                    addOnComments,
+                  ].filter(Boolean).length}{" "}
+                  active
+                </span>
+                <span className="text-white/30">•</span>
+                <span>{plan.rows.length} runs</span>
+                <span className="text-white/30">•</span>
+                <span className="text-[#D4F04F] font-bold">{plan.durationLabel}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* ALERTS & RECEIPT */}
         <AnimatePresence>
           {successReceipt && (
@@ -1106,6 +1155,28 @@ export default function EngagementPage() {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Engagement Breakdown Header */}
+              <div className="pt-3 flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#111413]">Engagement Breakdown</h3>
+                  <p className="text-[11px] text-[#5B625F]">
+                    Toggle signals and inspect per-batch delivery runs
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111413] text-white text-[11px] font-bold tabular-nums shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4F04F]" />
+                  {[
+                    true,
+                    addOnLikes,
+                    addOnSaves,
+                    (currentPackage.base_views ?? 2000) >= 5000 && addOnShares,
+                    (currentPackage.base_views ?? 2000) >= 5000 && platform === "TikTok" && addOnReposts,
+                    addOnComments,
+                  ].filter(Boolean).length}{" "}
+                  active
+                </span>
               </div>
 
               {/* Clean Stacked Metric Cards with Expandable Runs Preview */}
@@ -1466,6 +1537,100 @@ export default function EngagementPage() {
                     </p>
                   )}
                 </div>
+              </div>
+            </section>
+
+            {/* PER-TYPE ORGANIC DELIVERY PREVIEW */}
+            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#111413]">
+                    Per-Type Organic Delivery Preview
+                  </h3>
+                  <p className="text-[11px] text-[#5B625F]">
+                    Each active signal runs on its own staggered 15-minute wave schedule
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] font-bold tabular-nums">
+                  <span className="px-2.5 py-1 rounded-full bg-[#111413] text-[#D4F04F]">
+                    {plan.rows.length} batches
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-[#FAF9F5] border border-[#E4E0D3] text-[#111413]">
+                    {plan.durationLabel}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {[
+                  {
+                    label: "Views",
+                    qty: plan.totals.views,
+                    runs: metricRuns.views.length,
+                    icon: Eye,
+                    cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                    show: true,
+                  },
+                  {
+                    label: "Likes",
+                    qty: plan.totals.likes,
+                    runs: metricRuns.likes.length,
+                    icon: Heart,
+                    cls: "bg-rose-50 text-rose-600 border-rose-200",
+                    show: plan.totals.likes > 0,
+                  },
+                  {
+                    label: "Saves",
+                    qty: plan.totals.saves,
+                    runs: metricRuns.saves.length,
+                    icon: Bookmark,
+                    cls: "bg-amber-50 text-amber-600 border-amber-200",
+                    show: plan.totals.saves > 0,
+                  },
+                  {
+                    label: "Shares",
+                    qty: plan.totals.shares,
+                    runs: metricRuns.shares.length,
+                    icon: Share2,
+                    cls: "bg-sky-50 text-sky-600 border-sky-200",
+                    show: plan.totals.shares > 0,
+                  },
+                  {
+                    label: "Reposts",
+                    qty: plan.totals.reposts,
+                    runs: metricRuns.reposts.length,
+                    icon: Repeat,
+                    cls: "bg-indigo-50 text-indigo-600 border-indigo-200",
+                    show: plan.totals.reposts > 0,
+                  },
+                  {
+                    label: "Comments",
+                    qty: plan.totals.comments,
+                    runs: metricRuns.comments.length,
+                    icon: MessageSquare,
+                    cls: "bg-violet-50 text-violet-600 border-violet-200",
+                    show: plan.totals.comments > 0,
+                  },
+                ]
+                  .filter((item) => item.show)
+                  .map((item) => (
+                    <div
+                      key={item.label}
+                      className="p-3 rounded-2xl bg-[#FAF9F5] border border-[#E4E0D3] flex items-center gap-3 transition-colors hover:border-[#111413]/25"
+                    >
+                      <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${item.cls}`}>
+                        <item.icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold text-[#111413] tabular-nums leading-tight">
+                          {item.qty.toLocaleString()}
+                        </div>
+                        <div className="text-[11px] text-[#5B625F] font-medium truncate">
+                          {item.label} • {item.runs} runs
+                        </div>
+                      </div>
+                    </div>
+                  ))}
               </div>
             </section>
 
