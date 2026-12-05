@@ -49,6 +49,7 @@ import {
   PackageConfig,
   DeterministicPlan,
   DeliveryControls,
+  CurveStylePreset,
   DEFAULT_PROVIDER_MINIMUMS,
   DEFAULT_INSTAGRAM_PROVIDER_MINIMUMS,
   DEFAULT_TIKTOK_CONFIG,
@@ -225,13 +226,15 @@ export default function EngagementPage() {
   // Techy Delivery Curve & Peak Hours Controls
   const [dayNightMode, setDayNightMode] = useState<"circadian" | "night_owl" | "flat_24_7">("circadian");
   const [peakWindow, setPeakWindow] = useState<"auto" | "morning" | "afternoon" | "evening">("auto");
-  const [curveStyle, setCurveStyle] = useState<"organic" | "steady" | "front_loaded" | "viral_surge">("organic");
+  const [curveStyle, setCurveStyle] = useState<CurveStylePreset>("organic");
   const [nightThrottlePct, setNightThrottlePct] = useState<number>(45);
+  const [deliveryDurationHours, setDeliveryDurationHours] = useState<number | undefined>(undefined);
+  const [activeCampaignPreset, setActiveCampaignPreset] = useState<string | null>(null);
   const [showPacingStudio, setShowPacingStudio] = useState<boolean>(true);
 
   const deliveryControls: DeliveryControls = useMemo(
-    () => ({ dayNightMode, peakWindow, curveStyle, nightThrottlePct }),
-    [dayNightMode, peakWindow, curveStyle, nightThrottlePct]
+    () => ({ dayNightMode, peakWindow, curveStyle, nightThrottlePct, deliveryDurationHours }),
+    [dayNightMode, peakWindow, curveStyle, nightThrottlePct, deliveryDurationHours]
   );
 
   // Pattern seed
@@ -1069,6 +1072,64 @@ export default function EngagementPage() {
                 })}
               </div>
 
+              {/* Clipping Campaign Presets + Other Platforms */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F]">
+                    Clipping Campaign Presets
+                  </span>
+                  {activeCampaignPreset && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCampaignPreset(null);
+                        setCurveStyle("organic");
+                      }}
+                      className="text-[10px] font-bold text-[#5E8C1F] hover:underline cursor-pointer"
+                    >
+                      Clear ({activeCampaignPreset})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { name: "Whop", curve: "whop" as CurveStylePreset },
+                    { name: "Clipstake", curve: "clipstake" as CurveStylePreset },
+                    { name: "Clipster", curve: "clipster" as CurveStylePreset },
+                    { name: "Content Rewards", curve: "content_rewards" as CurveStylePreset },
+                    { name: "Crosswave", curve: "crosswave" as CurveStylePreset },
+                    { name: "Overlap AI", curve: "overlap" as CurveStylePreset },
+                    { name: "Genni", curve: "genni" as CurveStylePreset },
+                    { name: "Clipping.net", curve: "clipping_step" as CurveStylePreset },
+                  ].map((cp) => {
+                    const active = activeCampaignPreset === cp.name;
+                    return (
+                      <button
+                        key={cp.name}
+                        type="button"
+                        onClick={() => {
+                          setActiveCampaignPreset(cp.name);
+                          setCurveStyle(cp.curve);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer active:scale-95 ${
+                          active
+                            ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                            : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/40"
+                        }`}
+                      >
+                        {cp.name}
+                      </button>
+                    );
+                  })}
+                  <Link
+                    href="/order"
+                    className="px-2.5 py-1.5 rounded-xl border border-dashed border-[#E4E0D3] text-[11px] font-semibold text-[#5B625F] hover:text-[#111413] hover:border-[#111413]/40 transition-colors"
+                  >
+                    YouTube / X / FB / TG →
+                  </Link>
+                </div>
+              </div>
+
               {/* Clean 5-Tier Package Grid */}
               <div className="space-y-2">
                 {/* 1st Priority: Dark-Ink Views Hero Card with Quick-Bump Chips */}
@@ -1764,35 +1825,94 @@ export default function EngagementPage() {
                         </div>
                       </div>
 
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 sm:col-span-2">
                         <label className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F] flex items-center gap-1.5">
                           <TrendingUp className="w-3.5 h-3.5 text-[#5E8C1F]" />
-                          <span>Curve Shape</span>
+                          <span>Growth Graph Presets (12 Curves)</span>
                         </label>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           {[
-                            { id: "organic", label: "Organic S-Curve" },
-                            { id: "steady", label: "Steady Linear" },
-                            { id: "front_loaded", label: "Front-Loaded" },
-                            { id: "viral_surge", label: "Viral Surge" },
+                            { id: "organic", label: "Natural Organic", desc: "Smooth S-curve ramp", path: "M2 22 C16 21, 28 18, 38 11 C46 5, 52 3, 58 2" },
+                            { id: "steady", label: "Steady Linear", desc: "Consistent hourly pace", path: "M2 22 L58 2" },
+                            { id: "front_loaded", label: "Fast Start", desc: "Strong push, gentle tail", path: "M2 22 C8 8, 18 5, 58 2" },
+                            { id: "viral_surge", label: "Goes Viral", desc: "Slow start, late surge", path: "M2 22 C24 22, 38 19, 58 2" },
+                            { id: "whop", label: "Whop", desc: "High plateau + gentle waves", path: "M2 22 C12 14, 22 10, 32 9 C42 8, 50 4, 58 2" },
+                            { id: "clipstake", label: "Clipstake", desc: "Two separate bursts", path: "M2 22 C10 13, 18 12, 26 11 C36 10, 44 4, 58 2" },
+                            { id: "clipster", label: "Clipster", desc: "Early burst + flat tail", path: "M2 22 C8 6, 18 5, 58 2" },
+                            { id: "crosswave", label: "Crosswave", desc: "Repeating crests & dips", path: "M2 22 C12 17, 20 14, 30 11 C40 8, 48 5, 58 2" },
+                            { id: "content_rewards", label: "Content Rewards", desc: "Low start, smooth ramp", path: "M2 22 C20 20, 36 14, 58 2" },
+                            { id: "overlap", label: "Overlap AI", desc: "Quick rise, steady drip", path: "M2 22 C10 10, 22 7, 58 2" },
+                            { id: "genni", label: "Genni", desc: "Rising pulses", path: "M2 22 C14 18, 26 14, 38 10 C48 6, 54 4, 58 2" },
+                            { id: "clipping_step", label: "Clipping.net", desc: "Grows in steps", path: "M2 22 L16 17 L28 15 L42 8 L58 2" },
                           ].map((cs) => {
                             const active = curveStyle === cs.id;
                             return (
                               <button
                                 key={cs.id}
                                 type="button"
-                                onClick={() => setCurveStyle(cs.id as any)}
-                                className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer ${
+                                onClick={() => setCurveStyle(cs.id as CurveStylePreset)}
+                                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.98] ${
                                   active
-                                    ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
-                                    : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/30"
+                                    ? "bg-[#111413] border-[#111413] text-white shadow-xs"
+                                    : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/35"
                                 }`}
                               >
-                                {cs.label}
+                                <svg viewBox="0 0 60 24" className="w-full h-5 mb-1.5" fill="none">
+                                  <path
+                                    d={cs.path}
+                                    stroke={active ? "#D4F04F" : "#5E8C1F"}
+                                    strokeWidth="2.2"
+                                    strokeLinecap="round"
+                                  />
+                                </svg>
+                                <div className={`text-[11px] font-bold leading-tight ${active ? "text-[#D4F04F]" : "text-[#111413]"}`}>
+                                  {cs.label}
+                                </div>
+                                <div className={`text-[9px] mt-0.5 leading-tight ${active ? "text-white/65" : "text-[#5B625F]"}`}>
+                                  {cs.desc}
+                                </div>
                               </button>
                             );
                           })}
                         </div>
+                      </div>
+                    </div>
+
+                    {/* Delivery Time Selector */}
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold uppercase tracking-wider text-[#5B625F] flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#5E8C1F]" />
+                        <span>Delivery Duration</span>
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { label: "Auto", hours: undefined },
+                          { label: "1h", hours: 1 },
+                          { label: "3h", hours: 3 },
+                          { label: "6h", hours: 6 },
+                          { label: "12h", hours: 12 },
+                          { label: "1 day", hours: 24 },
+                          { label: "2 days", hours: 48 },
+                          { label: "3 days", hours: 72 },
+                          { label: "5 days", hours: 120 },
+                          { label: "7 days", hours: 168 },
+                        ].map((dt) => {
+                          const active = deliveryDurationHours === dt.hours;
+                          return (
+                            <button
+                              key={dt.label}
+                              type="button"
+                              onClick={() => setDeliveryDurationHours(dt.hours)}
+                              className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                                  : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/35"
+                              }`}
+                            >
+                              {dt.label}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 

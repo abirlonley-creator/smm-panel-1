@@ -537,11 +537,26 @@ export function rateAt(
   }
 }
 
+export type CurveStylePreset =
+  | "organic"
+  | "steady"
+  | "front_loaded"
+  | "viral_surge"
+  | "whop"
+  | "clipstake"
+  | "clipster"
+  | "crosswave"
+  | "content_rewards"
+  | "overlap"
+  | "genni"
+  | "clipping_step";
+
 export interface DeliveryControls {
   dayNightMode?: "circadian" | "night_owl" | "flat_24_7";
   peakWindow?: "auto" | "morning" | "afternoon" | "evening";
-  curveStyle?: "organic" | "steady" | "front_loaded" | "viral_surge";
+  curveStyle?: CurveStylePreset;
   nightThrottlePct?: number;
+  deliveryDurationHours?: number;
 }
 
 // Pointwise modulation helper (Review Round 9 Item 1)
@@ -641,6 +656,23 @@ export function computeTargetCurve(
       g_t = 1.75 - 1.15 * t + 0.35 * (1 - t) * (1 - t);
     } else if (curveStyle === "viral_surge") {
       g_t = 0.12 + 3.2 * Math.pow(t, 2.5);
+    } else if (curveStyle === "whop") {
+      g_t = 0.75 + 0.65 * Math.sin(Math.PI * t) + 0.22 * Math.sin(4 * Math.PI * t);
+    } else if (curveStyle === "clipstake") {
+      g_t = 0.35 + 1.4 * Math.exp(-Math.pow((t - 0.25) / 0.12, 2)) + 1.6 * Math.exp(-Math.pow((t - 0.75) / 0.12, 2));
+    } else if (curveStyle === "clipster") {
+      g_t = 2.1 * Math.exp(-3.2 * t) + 0.45;
+    } else if (curveStyle === "crosswave") {
+      g_t = 0.85 + 0.55 * Math.sin(5 * Math.PI * t);
+    } else if (curveStyle === "content_rewards") {
+      g_t = 0.22 + 1.9 * Math.pow(t, 1.45);
+    } else if (curveStyle === "overlap") {
+      g_t = 1.35 * (1 - Math.exp(-5 * t)) + 0.35;
+    } else if (curveStyle === "genni") {
+      g_t = 0.45 + 1.35 * t + 0.45 * Math.sin(6 * Math.PI * t);
+    } else if (curveStyle === "clipping_step") {
+      const stepIdx = Math.floor(t * 4);
+      g_t = 0.45 + stepIdx * 0.42 + 0.15 * Math.sin(8 * Math.PI * t);
     }
     const tickHour = (bdStartHour + tick * 0.25) % 24.0;
     const m_t = computeModulationPoint(t, waves, tickHour, disableDiurnal, deliveryControls);
@@ -2484,7 +2516,11 @@ export function generatePlan(
     const rng = new Mulberry32(seedU32);
 
     const baseViews = pkg.base_views ?? pkg.views_total ?? 2000;
-    const baseHours = pkg.base_duration_hours ?? pkg.duration_hours ?? 6;
+    const requestedHours = options?.deliveryControls?.deliveryDurationHours;
+    const baseHours =
+      typeof requestedHours === "number" && requestedHours >= 1
+        ? requestedHours
+        : (pkg.base_duration_hours ?? pkg.duration_hours ?? 6);
     const pushBounds = pkg.push_range ?? [300, 500];
 
     const overshoot = rng.uniform(1.0, 1.3);
