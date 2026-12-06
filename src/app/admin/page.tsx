@@ -60,6 +60,7 @@ import { CryptoInvoicesTab } from "@/components/admin/CryptoInvoicesTab";
 import { RevenueProfitTab } from "@/components/admin/RevenueProfitTab";
 import { UsersLiveActivityTab } from "@/components/admin/UsersLiveActivityTab";
 import { SiteAnnouncementTab } from "@/components/admin/SiteAnnouncementTab";
+import { AdminUpdateCardEditor } from "@/components/admin/AdminUpdateCardEditor";
 
 interface PasskeyData {
   id: string;
@@ -3873,6 +3874,9 @@ export default function AdminPage() {
                 </div>
               </div>
               <SiteAnnouncementTab />
+              <div className="mt-6">
+                <AdminUpdateCardEditor />
+              </div>
             </div>
           )}
         </div>

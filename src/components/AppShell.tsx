@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { AnnouncementTicker } from "@/components/AnnouncementTicker";
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
 import { TermsAcceptanceModal } from "@/components/agreement/TermsAcceptanceModal";
+import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { ShieldAlert, ArrowRight } from "lucide-react";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -178,6 +179,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <TermsAcceptanceModal />
+      <WhatsNewModal />
       <Navigation />
       <div className="lg:pl-64 flex flex-col min-h-screen">
         {/* Administrator Under Update Mode Alert Banner */}
