@@ -99,13 +99,12 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   VIEW_BATCH_MIN: 100,
   VIEW_BATCH_ENGAGEMENT_MIN: 100,
   VIEW_BATCH_ENGAGEMENT_MIN_LATE: 100,
-  // Strict 15-minute grid: every batch row is exactly +15m from the previous one
-  MAX_GAP_TICKS: 1,
+  // Variable organic grid: 15m, 30m, 45m, 60m gaps (anti-detection, non-robotic)
+  MAX_GAP_TICKS: 4,
   MAX_REPEAT_SIZE: 3,
-  CAP_FRACTION: 0.06,
+  CAP_FRACTION: 0.08,
   CAP_MIN: 400,
-  // Only one valid gap size (1 tick = 15 min), so full weight on index 0
-  GAP_WEIGHTS: [1.0],
+  GAP_WEIGHTS: [0.42, 0.30, 0.18, 0.10],
   SMALL_BATCH_THRESHOLD: 112,
   SMALL_BATCH_JITTER: 75,
   PUSH_SPLIT_MIN: 0.50,
@@ -649,7 +648,7 @@ export function computeTargetCurve(
   const rawRates = new Float64Array(T + 1);
   for (let tick = 0; tick <= T; tick++) {
     const t = tick / T;
-    let g_t = 0.18 + 2.46 * (t * t);
+    let g_t = 0.10 + 2.95 * (t * t) * (1.30 - 0.40 * t);
     if (curveStyle === "steady") {
       g_t = 0.90 + 0.25 * t;
     } else if (curveStyle === "front_loaded") {
