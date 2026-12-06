@@ -809,6 +809,10 @@ export function LiveOrganicGrowthPreview({
                 strokeWidth = 2;
               }
 
+              if (!isSelected && !isHovered) {
+                return null;
+              }
+
               return (
                 <circle
                   key={`pt-${r.index}`}
