@@ -91,8 +91,8 @@ export function MetricScheduleCard({
     <div
       className={`rounded-2xl border overflow-hidden transition-all duration-150 ${
         enabled
-          ? "bg-white border-[#E4E0D3] hover:border-[#111413]/25 shadow-[0_1px_2px_rgba(17,20,19,0.03)]"
-          : "bg-[#FAF9F5]/70 border-[#E4E0D3]/80 opacity-80"
+          ? "bg-white/80 backdrop-blur-md border-white/70 ring-1 ring-[#111413]/[0.06] hover:ring-[#111413]/20 shadow-[0_8px_24px_-12px_rgba(17,20,19,0.10),inset_0_1px_0_rgba(255,255,255,0.85)]"
+          : "bg-[#FAF9F5]/55 backdrop-blur-sm border-[#E4E0D3]/70 opacity-75"
       }`}
     >
       {/* Top Row: Icon + Title + Quantity + Switch */}
@@ -170,7 +170,7 @@ export function MetricScheduleCard({
 
       {/* Collapsible Schedule Preview Bar */}
       {enabled && stats.count > 0 && (
-        <div className="border-t border-[#E4E0D3]/80 bg-[#FAF9F5]">
+        <div className="border-t border-[#E4E0D3]/70 bg-[#FAF9F5]/75 backdrop-blur-sm">
           <button
             type="button"
             onClick={() => setOpen(!open)}

@@ -832,7 +832,12 @@ export default function EngagementPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="max-w-6xl mx-auto space-y-6 pb-28 lg:pb-16 font-sans">
+      <div className="relative max-w-6xl mx-auto space-y-6 pb-28 lg:pb-16 font-sans">
+        {/* Subtle ambient glow for glassmorphism depth */}
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <div className="absolute -top-24 right-1/4 w-96 h-96 rounded-full bg-[#D4F04F]/15 blur-3xl" />
+          <div className="absolute top-1/3 -left-24 w-80 h-80 rounded-full bg-[#5E8C1F]/10 blur-3xl" />
+        </div>
         {/* TOP SUB-HEADER: Sub-navigation + Wallet Pill */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E0D3] pb-4">
           <div className="inline-flex items-center p-1 rounded-2xl bg-white border border-[#E4E0D3] shadow-2xs">
@@ -999,7 +1004,7 @@ export default function EngagementPage() {
           {/* LEFT COLUMN: 3 FOCUSED BUILDER CARDS */}
           <div className="lg:col-span-8 space-y-5">
             {/* STEP 1: PLATFORM & VOLUME */}
-            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-sm space-y-5">
+            <section className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/70 ring-1 ring-[#111413]/[0.06] p-5 sm:p-6 shadow-[0_16px_40px_-16px_rgba(17,20,19,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] space-y-5">
               <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[#E4E0D3]">
                 <div className="flex items-center gap-2.5">
                   <span className="w-7 h-7 rounded-xl bg-[#111413] text-[#D4F04F] text-xs font-black flex items-center justify-center">
@@ -1622,7 +1627,7 @@ export default function EngagementPage() {
             </section>
 
             {/* PER-TYPE ORGANIC DELIVERY PREVIEW */}
-            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-sm space-y-4">
+            <section className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/70 ring-1 ring-[#111413]/[0.06] p-5 sm:p-6 shadow-[0_16px_40px_-16px_rgba(17,20,19,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-[#111413]">
@@ -1716,7 +1721,7 @@ export default function EngagementPage() {
             </section>
 
             {/* TECHY DELIVERY CURVE & PEAK HOURS STUDIO */}
-            <section className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-sm space-y-4">
+            <section className="bg-white/80 backdrop-blur-xl rounded-3xl border border-white/70 ring-1 ring-[#111413]/[0.06] p-5 sm:p-6 shadow-[0_16px_40px_-16px_rgba(17,20,19,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-[#111413] text-[#D4F04F] flex items-center justify-center shrink-0">
@@ -1972,7 +1977,7 @@ export default function EngagementPage() {
 
           {/* RIGHT COLUMN: STICKY ORDER SUMMARY & LAUNCH */}
           <aside className="lg:col-span-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto space-y-4">
-            <div className="bg-white rounded-3xl border border-[#E4E0D3] p-5 sm:p-6 shadow-subtle space-y-5">
+            <div className="bg-white/85 backdrop-blur-xl rounded-3xl border border-white/70 ring-1 ring-[#111413]/[0.07] p-5 sm:p-6 shadow-[0_20px_48px_-18px_rgba(17,20,19,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] space-y-5">
               <div className="flex items-center justify-between pb-3.5 border-b border-[#E4E0D3]">
                 <h2 className="text-base font-bold text-[#111413]">Campaign Summary</h2>
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#111413] text-[#D4F04F]">
