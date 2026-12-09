@@ -154,6 +154,24 @@ export async function POST(request: Request) {
     const quantity = payload.quantity ? Number(payload.quantity) : undefined;
     const shuffle = payload.shuffle !== false;
 
+    const customLikes = payload.likes !== undefined ? Number(payload.likes) : undefined;
+    const customSaves = payload.saves !== undefined ? Number(payload.saves) : undefined;
+    const customShares = payload.shares !== undefined ? Number(payload.shares) : undefined;
+    const customReposts = payload.reposts !== undefined ? Number(payload.reposts) : undefined;
+    const rawComments = payload.custom_comments ?? payload.comments;
+    const customComments = Array.isArray(rawComments)
+      ? rawComments.map((c: any) => String(c).trim()).filter(Boolean)
+      : typeof rawComments === "string"
+        ? rawComments.split(/\r?\n/).map((c) => c.trim()).filter(Boolean)
+        : undefined;
+    const curveStyle = typeof (payload.curve ?? payload.curve_style) === "string"
+      ? String(payload.curve ?? payload.curve_style).trim().toLowerCase()
+      : undefined;
+    const dayNightMode = payload.day_night_mode as "circadian" | "night_owl" | "flat_24_7" | undefined;
+    const peakWindow = payload.peak_window as "auto" | "morning" | "afternoon" | "evening" | undefined;
+    const nightThrottlePct = payload.night_throttle_pct !== undefined ? Number(payload.night_throttle_pct) : undefined;
+    const deliveryHours = payload.delivery_hours !== undefined ? Number(payload.delivery_hours) : undefined;
+
     if (!service) {
       return NextResponse.json({ error: "Missing required parameter: service (e.g. TikTok '2k'-'15k' / 101-104, or Instagram 'ig_2k'-'ig_15k' / 201-204)" }, { status: 400 });
     }
@@ -168,6 +186,16 @@ export async function POST(request: Request) {
       serviceOrPreset: service,
       quantity,
       shuffle,
+      customLikes: Number.isFinite(customLikes) ? customLikes : undefined,
+      customSaves: Number.isFinite(customSaves) ? customSaves : undefined,
+      customShares: Number.isFinite(customShares) ? customShares : undefined,
+      customReposts: Number.isFinite(customReposts) ? customReposts : undefined,
+      customComments,
+      curveStyle,
+      dayNightMode,
+      peakWindow,
+      nightThrottlePct: Number.isFinite(nightThrottlePct) ? nightThrottlePct : undefined,
+      deliveryHours: Number.isFinite(deliveryHours) ? deliveryHours : undefined,
       apiKeyId: auth.apiKey.id,
     });
 

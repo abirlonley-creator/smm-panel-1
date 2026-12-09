@@ -28,6 +28,16 @@ export interface CreateEngagementOrderParams {
   plannedLikes?: number[];
   plannedSaves?: number[];
   plannedShares?: number[];
+  customLikes?: number;
+  customSaves?: number;
+  customShares?: number;
+  customReposts?: number;
+  customComments?: string[];
+  curveStyle?: string;
+  dayNightMode?: "circadian" | "night_owl" | "flat_24_7";
+  peakWindow?: "auto" | "morning" | "afternoon" | "evening";
+  nightThrottlePct?: number;
+  deliveryHours?: number;
   pacingStrategy?: PacingStrategy;
   peakHoursEnabled?: boolean;
   apiKeyId?: string;
