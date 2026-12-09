@@ -27,6 +27,31 @@ export function WhatsNewCardPreview({
         />
         <div className="relative flex items-start justify-between gap-3">
           <div className="space-y-1.5">
+            {config.emojiAnimation && config.emojiAnimation !== "none" && (
+              <motion.div
+                animate={{
+                  y: [0, -6, 0],
+                  rotate: config.emojiAnimation === "lmao" ? [-4, 4, -4] : [-2, 2, -2],
+                  scale: [1, 1.05, 1],
+                }}
+                transition={{
+                  duration: config.emojiAnimation === "lmao" ? 1.4 : 2.2,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+                className="w-16 h-16 mb-2 rounded-2xl bg-white/10 border border-white/15 p-1.5 flex items-center justify-center shadow-sm"
+              >
+                <img
+                  src={
+                    config.emojiAnimation === "lmao"
+                      ? "/updates/lmao.svg"
+                      : "/updates/cool-emoji.svg"
+                  }
+                  alt={config.emojiAnimation === "lmao" ? "LMAO" : "Cool"}
+                  className="w-full h-full object-contain"
+                />
+              </motion.div>
+            )}
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4F04F] text-[#111413] text-[10px] font-black uppercase tracking-wider">
               <Sparkles className="w-3 h-3" />
               {config.badge || "NEW UPDATE"}

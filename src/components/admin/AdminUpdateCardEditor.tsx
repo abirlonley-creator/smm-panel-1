@@ -131,6 +131,43 @@ export function AdminUpdateCardEditor() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Form Editor */}
         <div className="lg:col-span-7 space-y-4">
+          {/* Emoji Animation Selector */}
+          <div>
+            <label className="text-[11px] font-bold text-[#5B625F] block mb-1.5">
+              Top Looping Animation
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "cool", label: "Cool Emoji", src: "/updates/cool-emoji.svg" },
+                { id: "lmao", label: "LMAO", src: "/updates/lmao.svg" },
+                { id: "none", label: "None", src: null },
+              ].map((opt) => {
+                const active = (config.emojiAnimation || "cool") === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setConfig((p) => ({ ...p, emojiAnimation: opt.id as any }))}
+                    className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-left transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#111413] border-[#111413] text-[#D4F04F]"
+                        : "bg-[#FAF9F5] border-[#E4E0D3] text-[#111413] hover:border-[#111413]/35"
+                    }`}
+                  >
+                    {opt.src ? (
+                      <img src={opt.src} alt={opt.label} className="w-7 h-7 object-contain shrink-0" />
+                    ) : (
+                      <span className="w-7 h-7 rounded-lg bg-white/10 border border-current/20 flex items-center justify-center text-[10px] font-bold shrink-0">
+                        —
+                      </span>
+                    )}
+                    <span className="text-xs font-bold">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[11px] font-bold text-[#5B625F] block mb-1">Badge</label>

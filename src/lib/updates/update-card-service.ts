@@ -10,9 +10,12 @@ export interface WhatsNewItem {
   sectionHref?: string;
 }
 
+export type WhatsNewEmoji = "none" | "lmao" | "cool";
+
 export interface WhatsNewCardConfig {
   enabled: boolean;
   version: string;
+  emojiAnimation?: WhatsNewEmoji;
   badge: string;
   heading: string;
   summary: string;
@@ -25,6 +28,7 @@ export interface WhatsNewCardConfig {
 export const DEFAULT_WHATS_NEW_CONFIG: WhatsNewCardConfig = {
   enabled: false,
   version: "v1",
+  emojiAnimation: "cool",
   badge: "NEW UPDATE",
   heading: "What's New on AuraSMM",
   summary: "We've upgraded our delivery engine and UI for smoother, more organic campaigns.",
@@ -78,6 +82,10 @@ export async function setWhatsNewConfig(
       : typeof input.version === "string" && input.version.trim()
         ? input.version.trim()
         : current.version,
+    emojiAnimation:
+      input.emojiAnimation === "lmao" || input.emojiAnimation === "cool" || input.emojiAnimation === "none"
+        ? input.emojiAnimation
+        : current.emojiAnimation || "cool",
     badge: typeof input.badge === "string" ? input.badge.trim() : current.badge,
     heading: typeof input.heading === "string" ? input.heading.trim() : current.heading,
     summary: typeof input.summary === "string" ? input.summary.trim() : current.summary,
